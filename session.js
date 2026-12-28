@@ -25,6 +25,14 @@ function showPageError(message) {
   box.textContent = message;
 }
 
+// 🚀2️⃣ Mesajı kaldırır (yeni bir işe başlarken eskisi kalmasın)
+function hidePageError() {
+  const box = document.getElementById("page-error");
+  if (box !== null) {
+    box.remove();
+  }
+}
+
 checkSession();
 
 // Çıkış linki: oturumu kapat, giriş sayfasına dön
@@ -45,6 +53,7 @@ logoutLink.addEventListener("click", async function (e) {
 // BİZİM YAZDIĞIMIZ FONKSİYONLAR
 //   checkSession()        giriş yapılmamışsa index.html'e gönderir
 //   showPageError(mesaj)  🚀1️⃣ mesajı sayfanın en üstünde gösterir
+//   hidePageError()       🚀2️⃣ o mesajı kaldırır
 //
 // STORAGE.JS'TEN KULLANILANLAR
 //   getSession, clearSession, errorMessage (🚀1️⃣)

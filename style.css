@@ -150,6 +150,9 @@ button:disabled {
 
 /* 🚀1️⃣ Sayfanın üstünde çıkan bağlantı hatası (session.js, showPageError) */
 #page-error {
+  position: sticky;   /* 🚀2️⃣ aşağıdaki bir kartta hata olursa da görünsün: sayfa kaydırılınca ekranın üstünde kalır */
+  top: 8px;
+  z-index: 1;         /* kartların önünde dursun */
   background-color: var(--krem);
   border: 1px solid var(--pembe-koyu);
   border-radius: 12px;

@@ -35,17 +35,8 @@
       <form id="history-form"> <!-- 🎥9️⃣ id: history.js Göster'e basıldığını bu formdan dinliyor -->
         <label for="history-user">Kullanıcı seç</label>
         <select id="history-user" name="history-user">
-          <!-- 🎥9️⃣ "selected" kaldırıldı: ilk seçili kişiyi history.js belirliyor (?user= ya da giriş yapan) -->
-          <option value="sude">sude</option>
-          <option value="gece">gece</option>
-          <option value="zeynep">zeynep</option>
-          <option value="bahar">bahar</option>
-          <option value="cevat">cevat</option>
-          <option value="eylul">eylul</option>
-          <option value="derin">derin</option>
-          <option value="ruya">ruya</option>
-          <option value="oyku">oyku</option>
-          <option value="peri">peri</option>
+          <!-- 🚀2️⃣ Elle yazılmış 10 isim kaldırıldı: üyeleri history.js veriden ekliyor, yeni üye de listede çıkıyor.
+               İlk seçili kişiyi de history.js belirliyor (?user= ya da giriş yapan) -->
         </select>
 
         <button type="submit">Göster</button>
@@ -72,10 +63,9 @@
   <script src="supabase-config.js"></script>
   <!-- 🚀1️⃣ Supabase kütüphanesi + bağlantımız (db). storage.js bunları kullandığı için ondan önce yükleniyor.
        @2.121.0: sürüm sabit, kütüphane güncellenince site kendiliğinden bozulmasın -->
-  <script src="seed.js"></script>
   <script src="storage.js"></script>
   <script src="session.js"></script>
-  <!-- 🎥5️⃣ sıra önemli: seed (veri) → storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
+  <!-- 🎥5️⃣ sıra önemli: storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
   <script src="history.js"></script> <!-- 🎥9️⃣ geçmişi veriden yazar; storage.js'teki fonksiyonları kullandığı için en sonda -->
 </body>
 </html>

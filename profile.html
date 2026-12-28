@@ -71,7 +71,7 @@
     <section>
       <h2>Bugünkü kombinleri</h2>
 
-      <div id="profile-fits"></div>
+      <div id="profile-fits"><p>Yükleniyor…</p></div> <!-- 🚀2️⃣ veri gelene kadar görünen yazı -->
       <!-- 🎥9️⃣ Elle yazılmış 2 kart kaldırıldı. Kartları profile.js bu kişinin bugünkü kombinlerinden üretip buraya koyuyor
            (foto, açıklama, saat · oy, yorumlar; Düzenle / Sil / oy / yorum yazma yok). -->
 
@@ -93,10 +93,9 @@
   <script src="supabase-config.js"></script>
   <!-- 🚀1️⃣ Supabase kütüphanesi + bağlantımız (db). storage.js bunları kullandığı için ondan önce yükleniyor.
        @2.121.0: sürüm sabit, kütüphane güncellenince site kendiliğinden bozulmasın -->
-  <script src="seed.js"></script>
   <script src="storage.js"></script>
   <script src="session.js"></script>
-  <!-- 🎥5️⃣ sıra önemli: seed (veri) → storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
+  <!-- 🎥5️⃣ sıra önemli: storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
   <script src="profile.js"></script> <!-- 🎥9️⃣ profili veriden doldurur; storage.js'teki fonksiyonları kullandığı için en sonda -->
 </body>
 </html>

@@ -36,7 +36,7 @@
 
       <form id="fit-form" class="paylas-kart" novalidate>
         <!-- 🎥7️⃣ Plan 7. hafta "kombin ekleme": feed.js bu formu id ile bulup gönderilmesini dinliyor.
-             novalidate: doğrulamayı (tür + boyut) tarayıcı değil JS yapıyor. Görünüş: style.css "KOMBİN PAYLAŞMA KUTUSU". -->
+             novalidate: doğrulamayı tarayıcı değil JS yapıyor. Görünüş: style.css "KOMBİN PAYLAŞMA KUTUSU". -->
 
         <label for="fit-photo" id="photo-box">
           <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
@@ -45,7 +45,7 @@
             <circle cx="12" cy="13.5" r="3.5" />
           </svg>
           <b>Fotoğraf seçmek için tıkla</b>
-          <small>Sadece resim dosyası · en fazla 500 KB</small>
+          <small>Sadece resim dosyası</small>
         </label>
         <!-- 🎥7️⃣ Kesik çizgili kutu = fotoğraf input'unun label'ı: tıklayınca dosya penceresi açılır.
              Seçilen fotoğraf feed.js ile bu kutunun içinde gösteriliyor. svg: kodla çizdiğimiz kamera simgesi. -->
@@ -59,7 +59,7 @@
 
         <label for="fit-caption" class="aciklama-etiketi">Açıklama (isteğe bağlı)</label>
         <div class="paylas-satir">
-          <input type="text" id="fit-caption" name="fit-caption" placeholder="ör. bugün sade takıldım">
+          <input type="text" id="fit-caption" name="fit-caption" placeholder="ör. bugün sade takıldım" maxlength="300">
           <button type="submit">Paylaş</button>
         </div>
 
@@ -87,6 +87,7 @@
           </thead>
   
           <tbody id="ranking-body">
+            <tr><td colspan="4">Yükleniyor…</td></tr> <!-- 🚀2️⃣ veri internetten gelene kadar görünür, sonra feed.js siler -->
             <!-- 🎥8️⃣ Elle yazılmış 3 satır kaldırıldı; boş. feed.js satırları buraya ekliyor (1. sıra class="birinci"). -->
           </tbody>
         </table>
@@ -97,7 +98,7 @@
     <section>
       <h2>Bugünün kombinleri</h2>
 
-      <div id="fit-list"></div>
+      <div id="fit-list"><p>Yükleniyor…</p></div> <!-- 🚀2️⃣ veri gelene kadar görünen yazı -->
       <!-- 🎥6️⃣ Elle yazılmış 3 kart kaldırıldı. Kartlar artık feed.js ile veriden üretilip bu div'in içine konuyor. -->
 
     </section>
@@ -112,10 +113,9 @@
   <script src="supabase-config.js"></script>
   <!-- 🚀1️⃣ Supabase kütüphanesi + bağlantımız (db). storage.js bunları kullandığı için ondan önce yükleniyor.
        @2.121.0: sürüm sabit, kütüphane güncellenince site kendiliğinden bozulmasın -->
-  <script src="seed.js"></script>
   <script src="storage.js"></script>
   <script src="session.js"></script>
-  <!-- 🎥5️⃣ sıra önemli: seed (veri) → storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
+  <!-- 🎥5️⃣ sıra önemli: storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
   <script src="feed.js"></script> <!-- 🎥6️⃣ akış kartlarını üretir; storage.js'teki fonksiyonları kullandığı için en sonda -->
 </body>
 </html>

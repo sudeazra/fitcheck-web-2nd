@@ -1,24 +1,25 @@
 // FitCheck - veri katmanı
-// Veriyle ilgili bütün işler bu dosyada; sayfa kodları localStorage'a doğrudan dokunmaz.
-// Fonksiyonlar async: ileride veritabanına geçilirse sadece bu dosya değişir.
-// 🚀 Veri tabanına (Supabase) geçiş başladı. Supabase'e sadece bu dosya dokunur: db (supabase-config.js) başka dosyada kullanılmaz.
+// Veriyle ilgili bütün işler bu dosyada; sayfa kodları veri tabanına doğrudan dokunmaz.
+// 🚀 Veriler Supabase'de. Supabase'e sadece bu dosya dokunur: db (supabase-config.js) başka dosyada kullanılmaz.
+// Fonksiyonlar async: cevap internetten geliyor, await ile beklenir.
 //
 // SUPABASE GEÇİŞİ
 //   🚀1️⃣ Adım 1  Kullanıcılar, kayıt, giriş, oturum .......... Supabase'de  ("--- Hatalar ---", "--- Kullanıcılar ---", "--- Kayıt ve oturum ---")
-//   Adım 2       Kombinler, yorumlar, oylar, sıralama ........ şimdilik hâlâ localStorage'da
+//   🚀2️⃣ Adım 2  Kombinler, yorumlar, oylar, sıralama ........ Supabase'de  ("--- Fotoğraflar ---" ve sonrası)
 //
 // PLANA GORE İŞLER
-//   5. hafta  Veri katmanı (localStorage) ..................... bu dosyanın tamamı
-//   6. hafta  Akışın verisi (kombin, yorum, oy) ............... "--- Tarih ---" + ilk açılış kopyaları, getFits / getVotes
+//   5. hafta  Veri katmanı .................................... bu dosyanın tamamı
+//   6. hafta  Akışın verisi (kombin, yorum, oy) ............... "--- Tarih ---", getFits
 //   6. hafta  Yorumlar: ekleme, listeleme, silme .............. "--- Yorumlar ---"
 //   7. hafta  Fotoğraf yükleyerek kombin ekleme ............... "--- Kombinler ---" → addFit
 //   7. hafta  Kendi kombininin açıklamasını düzenleme, silme .. "--- Kombinler ---" → updateFit, deleteFit
 //   8. hafta  Oylama (günde bir oy) ........................... "--- Oylar ---" → addVote, removeVote
 //   8. hafta  Günün sıralaması (beraberlikler dahil) .......... "--- Günün sıralaması ---" → getRanking
 
-// 🚀1️⃣ Kullanıcılar ve oturum artık Supabase'de; eski sürümün tarayıcıda bıraktığı kayıtları temizle (yoksa bir şey yapmaz)
-localStorage.removeItem("users");
-localStorage.removeItem("currentUser");
+// 🚀2️⃣ Bütün veriler artık Supabase'de; eski sürümün tarayıcıda bıraktığı kayıtları temizle (yoksa bir şey yapmaz)
+["users", "fits", "comments", "votes", "currentUser"].forEach(function (key) {
+  localStorage.removeItem(key);
+});
 
 // --- Hatalar ---
 // 🚀1️⃣ Supabase hatayı fırlatmaz, cevabın içinde verir: { data: ..., error: ... }.
@@ -30,7 +31,7 @@ function check(result) {
   return result.data;
 }
 
-// Hata kodu → kullanıcıya gösterilecek mesaj. İlk üçü supabase.sql'deki check_signup'tan, diğerleri Supabase'in üyelik sisteminden gelir.
+// Hata kodu → kullanıcıya gösterilecek mesaj. Kodlar supabase.sql'deki kurallardan, Supabase'in üyelik sisteminden ya da bizden (makeError) gelir.
 const ERROR_MESSAGES = {
   bad_code: "Davet kodu yanlış.",
   taken: "Bu kullanıcı adı alınmış.",
@@ -42,13 +43,20 @@ const ERROR_MESSAGES = {
   email_address_invalid: "Bu e-posta adresi kabul edilmedi, başka bir adres dene.",
   email_not_confirmed: "Bu hesabın e-posta onayı bekliyor.",
   weak_password: "Şifre çok zayıf, en az 8 karakter kullan.",
+  photo_unreadable: "Bu fotoğraf açılamadı, JPG veya PNG dene.",
+  not_logged_in: "Oturumun kapanmış, tekrar giriş yap.",
+  vote_closed: "Bu günün oylaması bitti.",
+  own_fit: "Kendi kombinine oy veremezsin.",
+  fit_not_found: "Bu kombin silinmiş.",
+  23503: "Bu kombin silinmiş.",   // 23503: olmayan bir kombine yorum yazılmaya çalışıldı (PostgreSQL'in hata numarası)
   over_request_rate_limit: "Çok fazla deneme yapıldı, birkaç dakika sonra tekrar dene."
 };
 
 // Hatayı Türkçe mesaja çevirir. Listede yoksa (ör. internet yok) genel mesaj verir; asıl hata Console'da görünür.
 function errorMessage(error) {
   console.error(error);
-  return ERROR_MESSAGES[error.code] || "Bağlanılamadı, tekrar dene.";
+  // 🚀2️⃣ supabase.sql'deki kendi kurallarımızda kod error.message'da gelir (ör. "vote_closed"), o yüzden ikisine de bakılır
+  return ERROR_MESSAGES[error.code] || ERROR_MESSAGES[error.message] || "Bağlanılamadı, tekrar dene.";
 }
 
 // Kendi hatamızı üretir: Supabase'inkiler gibi code'u olsun ki errorMessage ikisini de tanısın
@@ -59,43 +67,11 @@ function makeError(code) {
 }
 
 // --- Tarih ---
-// 🎥6️⃣ Seed'de tarih yerine daysAgo var (0 = bugün, 1 = dün). Bu fonksiyon onu gerçek tarihe çevirir.
-// Sonuç "2026-12-13" biçiminde, bilgisayarın yerel saatine göre (gün gece 00:00'da değişir).
-// Akış "tarihi bugün olan kombinler"i göstermek için getToday'i kullanır (feed.js).
-function daysAgoToDate(daysAgo) {
-  const d = new Date();                      // şu an
-  d.setDate(d.getDate() - daysAgo);          // daysAgo gün geri git
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");   // ay 0'dan başlar → +1; tek haneyse başına 0
-  const day = String(d.getDate()).padStart(2, "0");
-  return year + "-" + month + "-" + day;
-}
-
-// Bugünün tarihi ("2026-12-13")
+// Bugünün tarihi ("2026-12-13"). Akış "tarihi bugün olan kombinler"i göstermek için kullanır (feed.js).
+// 🚀2️⃣ Bilgisayarın saati yerine Türkiye saati: gün, veri tabanındakiyle aynı anda (gece 00:00) değişsin.
+// "sv-SE" (İsveç) tarih biçimi yıl-ay-gün, yani tablodaki tarihle aynı yazılış.
 function getToday() {
-  return daysAgoToDate(0);
-}
-
-// 🎥6️⃣ İlk açılış: kombinler, yorumlar, oylar da yoksa SEED'den kopyala (her biri ayrı kontrol edilir).
-// Kombin ve oylarda daysAgo yerine gerçek tarih (date) yazılır; localStorage'da hep tarih durur.
-if (localStorage.getItem("fits") === null) {
-  const fits = [];
-  SEED.fits.forEach(function (fit) {
-    fits.push({ id: fit.id, user: fit.user, date: daysAgoToDate(fit.daysAgo), time: fit.time, photo: fit.photo, caption: fit.caption });
-  });
-  localStorage.setItem("fits", JSON.stringify(fits));
-}
-
-if (localStorage.getItem("comments") === null) {
-  localStorage.setItem("comments", JSON.stringify(SEED.comments));   // yorumlarda tarih yok, olduğu gibi kopyalanır
-}
-
-if (localStorage.getItem("votes") === null) {
-  const votes = [];
-  SEED.votes.forEach(function (vote) {
-    votes.push({ voter: vote.voter, fitId: vote.fitId, date: daysAgoToDate(vote.daysAgo) });
-  });
-  localStorage.setItem("votes", JSON.stringify(votes));
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
 }
 
 // --- Kullanıcılar ---
@@ -120,12 +96,6 @@ async function getUsers() {
     user.avatar = avatarURL(user.avatar);
   });
   return users;
-}
-
-// Kullanıcı adına göre tek kullanıcıyı döndürür (yoksa undefined)
-async function getUser(username) {
-  const users = await getUsers();
-  return users.find(u => u.username === username);
 }
 
 // --- Kayıt ve oturum (şu an giriş yapmış kişi) ---
@@ -198,182 +168,269 @@ async function clearSession() {
   currentUsername = null;
 }
 
+// --- Fotoğraflar ---
+// 🚀2️⃣ Fotoğraflar artık yazıya (base64) çevrilmiyor; Supabase'in "photos" deposuna dosya olarak yükleniyor, tabloda sadece dosya yolu duruyor.
+
+// Fotoğrafı yüklemeden önce küçültür: en uzun kenarı maxSide piksel, biçimi JPEG olur (5 MB'lık fotoğraf 200-300 KB civarına iner).
+// Kullanıcıya boyut sınırı bu yüzden yok; sayfa da hızlı açılır.
+async function resizeImage(file, maxSide) {
+  // 1) Dosyayı resim olarak aç. "from-image": telefonun yan çektiği fotoğraf düz dursun
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch (error) {
+    throw makeError("photo_unreadable");   // bozuk dosya ya da tarayıcının tanımadığı tür (ör. HEIC)
+  }
+
+  // 2) Yeni ölçü: en uzun kenar maxSide olacak kadar küçült. Math.min(1, ...): zaten küçük olan büyütülmesin
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");   // canvas: üstüne resim çizilebilen boş alan (sayfaya eklenmiyor)
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+
+  // 3) Önce beyaz zemin (JPEG'de saydamlık yok, saydam PNG'nin arkası siyah çıkardı), sonra resim
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+  // 4) JPEG dosyasına çevir (kalite 0.8). Depo 2 MB'tan büyüğünü almıyor: geçerse kaliteyi düşürüp tekrar dene
+  for (const quality of [0.8, 0.6, 0.4]) {
+    // toBlob cevabı await ile değil fonksiyonla veriyor; Promise ile await edilebilir hale getiriyoruz
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (blob !== null && blob.size <= 2 * 1024 * 1024) {
+      return blob;
+    }
+  }
+  throw makeError("photo_unreadable");
+}
+
+// Küçültülmüş fotoğrafı depoya yükler, dosya yolunu döndürür: "kullanıcının-id'si/rastgele-ad.jpg"
+// Herkes sadece kendi klasörüne yükleyebilir (supabase.sql, 9. bölüm).
+async function uploadPhoto(blob) {
+  const data = check(await db.auth.getSession());
+  if (data.session === null) {
+    throw makeError("not_logged_in");
+  }
+
+  // Rastgele ad: 18 rastgele sayı, her biri 2 haneli yazıya çevrilir ("0a", "f3"...) → 36 karakter, tahmin edilemez
+  const numbers = crypto.getRandomValues(new Uint8Array(18));
+  const name = Array.from(numbers, n => n.toString(16).padStart(2, "0")).join("");
+  const path = data.session.user.id + "/" + name + ".jpg";
+
+  // cacheControl: tarayıcı fotoğrafı 1 yıl saklasın (saniye olarak), her açılışta tekrar indirmesin
+  check(await db.storage.from("photos").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" }));
+  return path;
+}
+
+// Depodaki dosyayı siler. Silinemezse sadece Console'a yazar: asıl iş (kombini silmek gibi) zaten bitmiş oluyor.
+async function removePhoto(path) {
+  const result = await db.storage.from("photos").remove([path]);
+  if (result.error) {
+    console.error(result.error);
+  }
+}
+
 // --- Kombinler ---
 // 🎥6️⃣ Plan 6. hafta "akışın verilerden oluşturulması": feed.js kartları bu listeden çizer.
 // 🎥7️⃣ Plan 7. hafta: kombin ekleme (addFit), açıklamayı düzenleme (updateFit), silme (deleteFit).
+// 🚀2️⃣ Kombinler Supabase'deki fits tablosunda. Sahibini, tarihi ve saati site göndermez, veri tabanı kendisi yazar (sahte kayıt eklenemesin).
 
-// Bütün kombinleri döndürür
-async function getFits() {
-  return JSON.parse(localStorage.getItem("fits"));
+// Okunacak sütunlar. "user:username" = username sütununu user adıyla ver: sayfa kodlarındaki eski adlar değişmesin diye
+const FIT_COLUMNS = "id, user:username, date, time, photo, caption, voteCount:vote_count";
+
+// Tablodan gelen satırdaki fotoğraf yolunu, img src'ye konabilen adrese çevirir
+function toFit(row) {
+  row.photo = db.storage.from("photos").getPublicUrl(row.photo).data.publicUrl;
+  return row;
 }
 
-// 🎥7️⃣ Yeni kombini listenin sonuna ekler (feed.js'teki Paylaş formu çağırır).
-// id = "fit" + şu anki zaman (tekrar etmez); tarih = bugün; saat = şu an ("14:05").
-// photo: fotoğrafın yazıya (base64) çevrilmiş hali; img src'ye doğrudan konabiliyor.
-async function addFit(user, photo, caption) {
-  const fits = await getFits();
-  const now = new Date();
-  const time = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
-  fits.push({ id: "fit" + Date.now(), user: user, date: getToday(), time: time, photo: photo, caption: caption });
-  localStorage.setItem("fits", JSON.stringify(fits));
+// 🚀2️⃣ Verilen günün kombinlerini döndürür, önce paylaşılan başta (eskiden hepsi gelirdi; artık internetten geldiği için sadece gereken gün)
+async function getFits(date) {
+  const rows = check(await db.from("fits").select(FIT_COLUMNS).eq("date", date).order("created_at"));
+  return rows.map(toFit);
+}
+
+// 🚀2️⃣ Bir kişinin bütün kombinlerini döndürür (profil sayfası)
+async function getUserFits(username) {
+  const rows = check(await db.from("fits").select(FIT_COLUMNS).eq("username", username).order("created_at"));
+  return rows.map(toFit);
+}
+
+// 🎥7️⃣ Yeni kombin ekler (feed.js'teki Paylaş formu çağırır).
+// 🚀2️⃣ Sıra: fotoğrafı küçült → depoya yükle → kaydı ekle. Kayıt eklenemezse yüklenen dosya geri silinir (sahipsiz dosya kalmasın).
+async function addFit(file, caption) {
+  const blob = await resizeImage(file, 1280);
+  const path = await uploadPhoto(blob);
+  const result = await db.from("fits").insert({ photo: path, caption: caption });
+  if (result.error) {
+    await removePhoto(path);
+  }
+  check(result);
 }
 
 // 🎥7️⃣ id'si verilen kombinin açıklamasını değiştirir (feed.js'teki Düzenle butonu çağırır).
-// find, listedeki kombinin kendisini verir; onun caption'ını değiştirince listedeki de değişir.
 async function updateFit(fitId, newCaption) {
-  const fits = await getFits();
-  const fit = fits.find(f => f.id === fitId);
-  fit.caption = newCaption;
-  localStorage.setItem("fits", JSON.stringify(fits));
+  check(await db.from("fits").update({ caption: newCaption }).eq("id", fitId));
 }
 
-// 🎥7️⃣ id'si verilen kombini siler; o kombine ait yorumları ve oyları da siler (sahipsiz kayıt kalmasın).
-// Üçünde de aynı yöntem: filter ile "bu kombine ait olmayanları" tut, listeyi geri yaz.
+// 🎥7️⃣ id'si verilen kombini siler; o kombine ait yorumlar ve oylar da silinir (sahipsiz kayıt kalmasın).
+// 🚀2️⃣ Yorum ve oyları veri tabanı kendisi siliyor (supabase.sql'deki "on delete cascade"). Biz ayrıca fotoğraf dosyasını siliyoruz.
+// .select("photo"): silinen satırın fotoğraf yolunu geri ver, hangi dosyayı sileceğimizi bilelim
 async function deleteFit(fitId) {
-  const fits = await getFits();
-  localStorage.setItem("fits", JSON.stringify(fits.filter(f => f.id !== fitId)));
-
-  const comments = await getComments();
-  localStorage.setItem("comments", JSON.stringify(comments.filter(c => c.fitId !== fitId)));
-
-  const votes = await getVotes();
-  localStorage.setItem("votes", JSON.stringify(votes.filter(v => v.fitId !== fitId)));
+  const deleted = check(await db.from("fits").delete().eq("id", fitId).select("photo"));
+  for (const row of deleted) {
+    await removePhoto(row.photo);
+  }
 }
 
 // --- Oylar ---
-// 🎥6️⃣ Karttaki "N oy" = o kombine ait oy kayıtlarının sayısı (getVotes).
 // 🎥8️⃣ Plan 8. hafta "oylama (günde bir oy)": oy verme (addVote), oyu geri alma (removeVote).
+// 🚀2️⃣ Karttaki "N oy" artık kombinin voteCount alanında hazır geliyor. Oy listesi siteye hiç gelmiyor: kimin kime oy verdiği gizli,
+// herkes sadece kendi oyunu görebilir (getMyVote).
 
-// Bütün oyları döndürür
-async function getVotes() {
-  return JSON.parse(localStorage.getItem("votes"));
+// 🚀2️⃣ Giriş yapan kişinin bugünkü oyu: { fitId } (oy vermediyse null). Veri tabanı zaten sadece kişinin kendi oyunu verir.
+async function getMyVote() {
+  return check(await db.from("votes").select("fitId:fit_id").eq("date", getToday()).maybeSingle());
 }
 
 // 🎥8️⃣ Oy verir (feed.js'teki "Günün en iyisi seç" butonu çağırır).
-// Önce bu kişinin bugünkü oyu (varsa) silinir, sonra bu kombine yeni oy eklenir.
-// Böylece herkesin bir günde en fazla 1 oyu olur; başka karta basınca oy oraya taşınır.
-async function addVote(voter, fitId) {
-  const votes = await getVotes();
-  const today = getToday();
-  const remaining = votes.filter(v => !(v.voter === voter && v.date === today));
-  remaining.push({ voter: voter, fitId: fitId, date: today });
-  localStorage.setItem("votes", JSON.stringify(remaining));
+// 🚀2️⃣ upsert: bugün oyum yoksa ekler, varsa bu kombine taşır (voter + date aynı olan ikinci satır yazılamaz).
+// "Kendine oy yok" ve "biten güne oy yok" kurallarını da veri tabanı kontrol eder; uymuyorsa hata fırlatır (own_fit, vote_closed).
+async function addVote(fitId) {
+  check(await db.from("votes").upsert({ fit_id: fitId }, { onConflict: "voter,date" }));
 }
 
 // 🎥8️⃣ Oyu geri alır (feed.js'teki "✓ Oyun burada" butonu çağırır): kişinin bugünkü oyu silinir.
-// addVote'un ilk yarısıyla aynı; sadece yeni oy eklenmiyor.
-async function removeVote(voter) {
-  const votes = await getVotes();
-  const today = getToday();
-  const remaining = votes.filter(v => !(v.voter === voter && v.date === today));
-  localStorage.setItem("votes", JSON.stringify(remaining));
+async function removeVote() {
+  const voter = await getSession();
+  check(await db.from("votes").delete().eq("voter", voter).eq("date", getToday()));
 }
 
 // --- Günün sıralaması ---
 // 🎥8️⃣ Plan 8. hafta "günün sıralaması (beraberlikler dahil)".
-// Verilen günün kombinlerini oy sayısına göre çoktan aza sıralar ve sıra numarası verir.
+// Kombinleri oy sayısına göre çoktan aza sıralar ve sıra numarası verir.
 // Beraberlikte aynı sıra: oylar 3, 3, 1 ise sıralar 1, 1, 2.
-// Kazanan hiçbir yere kaydedilmez, her seferinde buradan hesaplanır.
-// Kullananlar: akıştaki sıralama tablosu (feed.js), profildeki kazanma sayısı (profile.js, 9. hafta).
+// Kazanan hiçbir yere kaydedilmez, her seferinde hesaplanır.
+// 🚀2️⃣ Hesabı artık veri tabanı yapıyor (supabase.sql, daily_results); bu fonksiyonlar sadece sonucu alıyor.
+// Kullananlar: akıştaki sıralama tablosu (feed.js), profildeki kazanma sayısı (profile.js), geçmiş (history.js).
+
+// Tablodan gelen satırı sayfaların kullandığı şekle çevirir: { fit, voteCount, rank }
+function toRankingRow(row) {
+  return { fit: toFit(row), voteCount: row.voteCount, rank: row.rank };
+}
+
+// Verilen günün sıralaması
 async function getRanking(date) {
-  const fits = await getFits();
-  const votes = await getVotes();
-  const dayFits = fits.filter(f => f.date === date);   // sadece o günün kombinleri
+  const rows = check(await db.from("daily_results").select(FIT_COLUMNS + ", rank").eq("date", date).order("rank").order("time"));
+  return rows.map(toRankingRow);
+}
 
-  // Her kombin için bir satır: kombin + oy sayısı (sıra numarası aşağıda konacak)
-  const ranking = [];
-  dayFits.forEach(function (fit) {
-    const voteCount = votes.filter(v => v.fitId === fit.id).length;
-    ranking.push({ fit: fit, voteCount: voteCount, rank: 0 });
-  });
+// 🚀2️⃣ Bir kişinin bugünden önceki bütün kombinleri, o günkü sıralarıyla (geçmiş sayfası). En yeni gün başta.
+// lt: "less than", bugünden küçük tarihler. Gün gün istek atmamak için hepsi tek seferde alınır.
+async function getHistory(username) {
+  const rows = check(await db.from("daily_results").select(FIT_COLUMNS + ", rank")
+    .eq("username", username).lt("date", getToday())
+    .order("date", { ascending: false }).order("rank").order("time"));
+  return rows.map(toRankingRow);
+}
 
-  // Çok oydan aza sırala
-  ranking.sort((a, b) => b.voteCount - a.voteCount);
-
-  // Sıra numarası: oy sayısı bir öncekinden farklıysa sıra 1 artar, aynıysa aynı kalır
-  let rank = 0;
-  let previousCount = -1;
-  ranking.forEach(function (row) {
-    if (row.voteCount !== previousCount) {
-      rank = rank + 1;
-      previousCount = row.voteCount;
-    }
-    row.rank = rank;
-  });
-
-  return ranking;
+// 🚀2️⃣ Kişi kaç gün kazandı? Sadece bitmiş günler, en az 1 oy (gt: "greater than", 0'dan büyük).
+// Set: tekrar edenleri bir kere tutan liste. Aynı gün iki kombini birden 1. olduysa 1 gün sayılır.
+async function getWinCount(username) {
+  const rows = check(await db.from("daily_results").select("date")
+    .eq("username", username).eq("rank", 1).gt("vote_count", 0).lt("date", getToday()));
+  return new Set(rows.map(row => row.date)).size;
 }
 
 // --- Yorumlar ---
 // 🎥6️⃣ Plan 6. hafta "yorumlar: ekleme, listeleme, kendi yorumunu silme".
 
-// Bütün yorumları döndürür (listeleme)
-async function getComments() {
-  return JSON.parse(localStorage.getItem("comments"));
+// 🚀2️⃣ id'leri verilen kombinlerin yorumlarını döndürür, önce yazılan başta.
+// Dıştaki döngü: id'ler adrese yazılıyor, adres çok uzamasın diye 100'er 100'er sorulur.
+// İçteki döngü: Supabase bir seferde en fazla 1000 satır verir; tam 1000 geldiyse devamı da olabilir, sonrakini iste.
+async function getComments(fitIds) {
+  const comments = [];
+  for (let i = 0; i < fitIds.length; i += 100) {
+    const ids = fitIds.slice(i, i + 100);
+    let from = 0;
+    let page;
+    do {
+      page = check(await db.from("comments").select("id, fitId:fit_id, user:username, text")
+        .in("fit_id", ids).order("created_at").order("id").range(from, from + 999));
+      comments.push(...page);
+      from += 1000;
+    } while (page.length === 1000);
+  }
+  return comments;
 }
 
-// Yeni yorum ekler. id burada üretilir: "c" + şu anki zaman (milisaniye), hiç tekrar etmez.
-async function addComment(fitId, user, text) {
-  const comments = await getComments();
-  comments.push({ id: "c" + Date.now(), fitId: fitId, user: user, text: text });
-  localStorage.setItem("comments", JSON.stringify(comments));
+// Yeni yorum ekler. 🚀2️⃣ id'yi ve yazan kişiyi veri tabanı koyar.
+async function addComment(fitId, text) {
+  check(await db.from("comments").insert({ fit_id: fitId, text: text }));
 }
 
-// id'si verilen yorumu siler (o yorum hariç diğerlerini tutar)
+// id'si verilen yorumu siler. 🚀2️⃣ Veri tabanı sadece kişinin kendi yorumunu sildirir.
 async function deleteComment(commentId) {
-  const comments = await getComments();
-  const remaining = comments.filter(c => c.id !== commentId);
-  localStorage.setItem("comments", JSON.stringify(remaining));
+  check(await db.from("comments").delete().eq("id", commentId));
 }
 
 
 // ----------------------------------------------------------------------
 // BİZİM YAZDIĞIMIZ FONKSİYONLAR
-//   daysAgoToDate(n)      "n gün önce"yi "2026-12-17" gibi tarih metnine çevirir
-//   getToday()            bugünün tarihi
-//   getUsers()            bütün kullanıcıları verir
-//   getUser(ad)           adı verilen tek kullanıcıyı bulur (yoksa undefined)
+//   getToday()            bugünün tarihi (Türkiye saatiyle, "2026-12-17")
 //   check(cevap)          🚀1️⃣ Supabase cevabında hata varsa fırlatır, yoksa veriyi verir
 //   errorMessage(hata)    🚀1️⃣ hatayı Türkçe mesaja çevirir
 //   makeError(kod)        🚀1️⃣ kodu olan hata üretir
 //   avatarURL(yol)        🚀1️⃣ depodaki dosya yolunu resim adresine çevirir (boşsa varsayılan resim)
+//   getUsers()            bütün kullanıcıları verir
 //   checkSignup(ad, kod)  🚀1️⃣ davet kodu ve kullanıcı adı uygun mu; değilse hata fırlatır
 //   signUp(kod, ad, eposta, şifre)  🚀1️⃣ yeni üye oluşturur, oturumunu açar
 //   signIn(eposta, şifre) 🚀1️⃣ oturum açar (setSession'ın yerine)
 //   getSession()          şu an kim giriş yapmış (yoksa null)
 //   clearSession()        çıkış: oturumu kapatır
-//   getFits()             bütün kombinleri verir
-//   addFit(user, photo, caption)    🎥7️⃣ yeni kombini (bugün, şu anki saatle) listenin sonuna ekler
+//   resizeImage(dosya, ölçü)        🚀2️⃣ fotoğrafı küçültüp JPEG yapar
+//   uploadPhoto(dosya)              🚀2️⃣ fotoğrafı depoya yükler, dosya yolunu verir
+//   removePhoto(yol)                🚀2️⃣ depodaki dosyayı siler
+//   toFit(satır) / toRankingRow(satır)   🚀2️⃣ tablodan gelen satırı sayfaların kullandığı şekle çevirir
+//   getFits(tarih)        o günün kombinlerini verir
+//   getUserFits(ad)       🚀2️⃣ o kişinin bütün kombinlerini verir
+//   addFit(dosya, açıklama)         🎥7️⃣ yeni kombin ekler (tarihi, saati ve sahibini veri tabanı yazar)
 //   updateFit(fitId, caption)       🎥7️⃣ o kombinin açıklamasını değiştirir
-//   deleteFit(fitId)                🎥7️⃣ kombini, yorumlarını ve oylarını siler
-//   getVotes()            bütün oyları verir
-//   addVote(voter, fitId)           🎥8️⃣ kişinin bugünkü eski oyunu silip bu kombine yeni oy ekler
-//   removeVote(voter)               🎥8️⃣ kişinin bugünkü oyunu siler (oyu geri alma)
-//   getRanking(tarih)               🎥8️⃣ o günün kombinlerini oya göre sıralar, sıra numarası verir (beraberlikte aynı)
-//   getComments()         bütün yorumları verir
-//   addComment(fitId, user, text)   yeni yorumu id vererek listenin sonuna ekler
+//   deleteFit(fitId)                🎥7️⃣ kombini, yorumlarını, oylarını ve fotoğraf dosyasını siler
+//   getMyVote()                     🚀2️⃣ benim bugünkü oyum (yoksa null)
+//   addVote(fitId)                  🎥8️⃣ bugünkü oyumu bu kombine verir / taşır
+//   removeVote()                    🎥8️⃣ bugünkü oyumu siler (oyu geri alma)
+//   getRanking(tarih)               🎥8️⃣ o günün sıralaması (beraberlikte aynı sıra)
+//   getHistory(ad)                  🚀2️⃣ kişinin geçmiş kombinleri, o günkü sıralarıyla
+//   getWinCount(ad)                 🚀2️⃣ kişinin kazandığı gün sayısı
+//   getComments(fitIds)   o kombinlerin yorumlarını verir
+//   addComment(fitId, text)         yeni yorum ekler
 //   deleteComment(id)     o id'li yorumu siler
 //
-// SUPABASE KÜTÜPHANESİNDEN KULLANILANLAR (🚀1️⃣)
-//   db.from("tablo").select("sütunlar")           tablodan satırları okur
-//   .order("sütun") / .eq("sütun", değer)         sıralar / sadece değeri eşit olan satırları alır
-//   .maybeSingle()                                liste yerine tek satır (yoksa null) verir
-//   db.rpc("fonksiyon", { ... })                  supabase.sql'deki bir fonksiyonu çalıştırır
-//   db.auth.signUp / signInWithPassword / getSession / signOut   kayıt / giriş / oturum var mı / çıkış
-//   db.storage.from("photos").getPublicUrl(yol)   depodaki dosyanın adresini verir
+// SUPABASE KÜTÜPHANESİNDEN KULLANILANLAR
+//   db.from("tablo").select("sütunlar")           🚀1️⃣ tablodan satırları okur ("yeni_ad:sütun" → o adla verir)
+//   .insert({...}) / .update({...}) / .delete()   🚀2️⃣ satır ekler / değiştirir / siler
+//   .upsert({...}, { onConflict: "..." })         🚀2️⃣ yoksa ekler, varsa değiştirir
+//   .eq / .lt / .gt / .in("sütun", değer)         eşit / küçük / büyük / listedekilerden biri olan satırlar
+//   .order("sütun")                               sıralar ({ ascending: false } → büyükten küçüğe)
+//   .range(ilk, son)                              🚀2️⃣ sadece o sıradaki satırları verir
+//   .maybeSingle()                                🚀1️⃣ liste yerine tek satır (yoksa null) verir
+//   db.rpc("fonksiyon", { ... })                  🚀1️⃣ supabase.sql'deki bir fonksiyonu çalıştırır
+//   db.auth.signUp / signInWithPassword / getSession / signOut   🚀1️⃣ kayıt / giriş / oturum var mı / çıkış
+//   db.storage.from("photos").upload / remove / getPublicUrl     depoya dosya yükler / siler / adresini verir
 //
 // KULLANILAN HAZIR FONKSİYONLAR
-//   localStorage.getItem / setItem / removeItem   tarayıcı deposundan oku / yaz / sil
-//   JSON.stringify / JSON.parse                   diziyi metne çevir / metni diziye çevir
-//   liste.find(...)        koşula uyan ilk elemanı bulur
-//   liste.filter(...)      koşula uyanların hepsinden yeni liste yapar
+//   localStorage.removeItem                       tarayıcı deposundan siler (eski sürümün kayıtları)
+//   new Date().toLocaleDateString("sv-SE", ...)   🚀2️⃣ tarihi "2026-12-17" biçiminde yazar
+//   liste.map(...)         🚀2️⃣ her elemanı çevirip yeni liste yapar
 //   liste.forEach(...)     her eleman için bir iş yapar
-//   liste.push(x)          listenin sonuna ekler
-//   new Date()             şu anki tarih ve saat
-//   getDate / setDate / getMonth / getFullYear    tarihten gün / ay / yıl okur, günü ayarlar
-//   String(sayı)           sayıyı metne çevirir
-//   metin.padStart(2, "0") "5" yi "05" yapar
-//   Date.now()             şu anın milisaniye sayısı (yorum ve kombin id'si için)
-//   getHours / getMinutes  🎥7️⃣ şu anki saat ve dakika (yeni kombinin saati)
-//   liste.sort((a, b) => b.x - a.x)   🎥8️⃣ listeyi yerinde sıralar; b - a → büyükten küçüğe
+//   liste.push(...x)       🚀2️⃣ x listesindeki elemanların hepsini sona ekler
+//   liste.slice(a, b)      🚀2️⃣ listenin a'dan b'ye kadarki parçası
+//   new Set(liste).size    🚀2️⃣ tekrarları atınca kaç farklı eleman var
+//   metin.padStart(2, "0") "5" i "05" yapar
+//   sayı.toString(16)      🚀2️⃣ sayıyı 16'lık sistemde yazar (0-9, a-f)
+//   crypto.getRandomValues 🚀2️⃣ tahmin edilemez rastgele sayılar üretir
+//   createImageBitmap / canvas.drawImage / canvas.toBlob   🚀2️⃣ resmi açar / çizer / dosyaya çevirir
+//   Math.min / max / round 🚀2️⃣ en küçük / en büyük / yuvarla
 // ----------------------------------------------------------------------

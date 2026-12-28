@@ -1,13 +1,14 @@
 // FitCheck - akış sayfası (feed.html)
 // 🎥6️⃣ Plan 6. hafta "akışın verilerden oluşturulması": bugünün kombin kartları elle yazılmıyor,
-// localStorage'daki veriden (storage.js) JS ile üretiliyor.
+// veriden (storage.js) JS ile üretiliyor.
+// 🚀2️⃣ Veri artık internetten (Supabase) geliyor: bekleme, hata mesajı ve buton kilitleme eklendi.
 // 🎥6️⃣ Plan 6. hafta "yorumlar": ekleme (boş yorum kontrolü), listeleme, kendi yorumunu silme, @kullanıcı ile yanıtlama.
 //
 // PLAN → NEREDE (Cmd + F ile başlığı arat)
 //   6. hafta  Akışın verilerden oluşturulması ...... showFeed (1–4 numaralı adımlar)
 //   6. hafta  Yorumlar: ekle, listele, sil, yanıtla . "--- Yorum işlevleri"
 //   7. hafta  Fotoğraf yükleyerek kombin ekleme
-//             (tür ve boyut doğrulamalı) ............ "--- Kombin paylaşma"
+//             (tür doğrulamalı) ..................... "--- Kombin paylaşma"
 //   7. hafta  Kendi kombininin açıklamasını
 //             düzenleme ve silme .................... "--- Kendi kombinini düzenleme / silme"
 //   8. hafta  Oylama (günde bir oy, kendi
@@ -15,6 +16,8 @@
 //   8. hafta  Günün sıralaması, sıralama tablosunun
 //             verilerden oluşturulması .............. "--- Bugünün sıralaması tablosu" (showRanking)
 //                                                      (sıralama hesabı: storage.js getRanking)
+//   🚀2️⃣     Butonu kilitle, işi yap, yeniden çiz ... "--- Buton işleri" (runAction)
+//   🚀2️⃣     Yarım yazılmış yorumları koruma ........ showFeed içinde "drafts"
 
 // Kartların konacağı yer: feed.html'deki <div id="fit-list">
 const fitList = document.getElementById("fit-list");
@@ -31,13 +34,12 @@ function escapeHTML(text) {
 
 // --- Bugünün sıralaması tablosu ---
 // 🎥8️⃣ Plan 8. hafta "sıralama tablosunun verilerden oluşturulması".
-// getRanking'den bugünün sıralamasını alır, sadece oy almış kombinleri tabloya satır olarak yazar.
+// 🚀2️⃣ Bugünün sıralamasını showFeed alıp buraya veriyor (tablo ve kartlar aynı anda değişsin). Sadece oy almış kombinleri tabloya satır olarak yazar.
 // 1. sıradaki satır(lar)a class="birinci" verilir (🎥9️⃣ style.css .birinci ile sarı).
-// showFeed her çalıştığında bunu da çağırır: oy verince tablo da anında değişir.
+// showFeed her çalıştığında bunu çağırır: oy verince tablo da anında değişir.
 const rankingBody = document.getElementById("ranking-body");
 
-async function showRanking() {
-  const ranking = await getRanking(getToday());
+function showRanking(ranking) {
   const voted = ranking.filter(row => row.voteCount > 0);   // 0 oyluları tabloya koyma
 
   rankingBody.innerHTML = "";   // eski satırları sil
@@ -53,33 +55,73 @@ async function showRanking() {
     }
     tr.innerHTML = `
       <td>${row.rank}</td>
-      <td><img src="${row.fit.photo}" alt="${row.fit.user} kombini" width="50"></td>
-      <td>${row.fit.user}</td>
+      <td><img src="${row.fit.photo}" alt="${escapeHTML(row.fit.user)} kombini" width="50"></td>
+      <td>${escapeHTML(row.fit.user)}</td>
       <td>${row.voteCount}</td>
     `;
     rankingBody.appendChild(tr);
   });
 }
 
+// --- Buton işleri ---
+// 🚀2️⃣ Karttaki butonların (oy, sil, düzenle) ortak işi: butonu kilitle, işi yap, akışı yeniden çiz.
+// Kilit: cevap gelene kadar tekrar basılamasın. action: yapılacak iş (fonksiyon olarak verilir).
+async function runAction(button, action) {
+  hidePageError();
+  button.disabled = true;
+  try {
+    await action();
+  } catch (error) {
+    showPageError(errorMessage(error));   // ör. "Bu günün oylaması bitti."
+  }
+  await showFeed();          // hata olsa da çiz: gün değişmiş ya da kombin silinmiş olabilir, ekran güncel olsun
+  button.disabled = false;   // akış çizilemediyse (internet yok) eski kart durur, tekrar denenebilsin
+}
+
+// 🚀2️⃣ Üst üste çağrılırsa cevaplar karışık sırayla gelebilir. Her çalışma bir numara alır; cevap geldiğinde
+// numarası en son numara değilse eskimiştir, çizilmez.
+let feedRun = 0;
+let feedReady = false;   // akış en az bir kere çizildi mi
+
 // Bugünün kombinlerini kart olarak çizer (yorum eklenince/silinince tekrar çağrılır)
 async function showFeed() {
-  showRanking();   // 🎥8️⃣ sıralama tablosunu da yeniden çiz
+  feedRun = feedRun + 1;
+  const run = feedRun;
 
   // 1) Veriyi al (storage.js)
-  const fits = await getFits();
-  const users = await getUsers();
-  const votes = await getVotes();
-  const comments = await getComments();
-  const currentUser = await getSession();   // giriş yapmış kişi: yorumu kim yazıyor, Sil kimde görünecek
+  // 🚀2️⃣ Promise.all: istekleri aynı anda gönderir, hepsi gelince devam eder (sırayla beklemekten hızlı).
+  // Akış ilk açılışta "Yükleniyor…" gösterir (feed.html'de yazılı); sonraki çizimlerde eski kartlar yenisi gelene kadar durur.
+  let currentUser, todayFits, users, myVote, ranking, comments;
+  try {
+    currentUser = await getSession();   // giriş yapmış kişi: Sil kimde görünecek, oy butonu kimde olmayacak
+    if (currentUser === null) return;   // giriş yapılmamış: session.js zaten giriş sayfasına gönderiyor
 
-  // 2) Sadece tarihi bugün olan kombinler
-  const todayFits = fits.filter(fit => fit.date === getToday());
+    // 2) Sadece tarihi bugün olan kombinler (🎥9️⃣ saate göre eskiden yeniye: ilk paylaşılan en üstte)
+    // 🎥8️⃣ myVote: benim bugünkü oyum (oy vermediysem null): hangi kartta "Oyun burada" yazacağını bulmak için
+    [todayFits, users, myVote, ranking] = await Promise.all([getFits(getToday()), getUsers(), getMyVote(), getRanking(getToday())]);
+    comments = await getComments(todayFits.map(fit => fit.id));   // sadece bu kombinlerin yorumları
+  } catch (error) {
+    if (run === feedRun) {
+      if (!feedReady) {
+        fitList.innerHTML = "<p>Yüklenemedi.</p>";
+        rankingBody.innerHTML = `<tr><td colspan="4">Yüklenemedi.</td></tr>`;
+      }
+      showPageError(errorMessage(error));
+    }
+    return;
+  }
+  if (run !== feedRun) return;   // bu arada akış yeniden istenmiş, bu cevap eski
+  feedReady = true;
 
-  // 🎥9️⃣ Kartları saate göre eskiden yeniye sırala (09:41 en üstte, en son paylaşılan en altta)
-  todayFits.sort((a, b) => a.time.localeCompare(b.time));
+  showRanking(ranking);   // 🎥8️⃣ sıralama tablosunu da yeniden çiz
 
-  // 🎥8️⃣ Benim bugünkü oyum (bugün oy vermediysem undefined): hangi kartta "Oyun burada" yazacağını bulmak için
-  const myVote = votes.find(v => v.voter === currentUser && v.date === getToday());
+  // 🚀2️⃣ Yarım yazılmış yorumlar: kartlar silinip baştan çizileceği için kutulardaki yazıları sakla, çizince geri konacak.
+  // drafts = { "comment-<kombin id>": "yazı" }. focusedId: imlecin bulunduğu kutu
+  const drafts = {};
+  fitList.querySelectorAll('input[name="comment"]').forEach(function (box) {
+    drafts[box.id] = box.value;
+  });
+  const focusedId = document.activeElement.id;
 
   // 3) Önce listeyi boşalt (sayfa yeniden çizilince kartlar iki kere görünmesin)
   fitList.innerHTML = "";
@@ -92,7 +134,7 @@ async function showFeed() {
   // 4) Her kombin için bir kart
   todayFits.forEach(function (fit) {
     const user = users.find(u => u.username === fit.user);              // avatar için
-    const voteCount = votes.filter(v => v.fitId === fit.id).length;     // karttaki "N oy"
+    const avatar = user ? user.avatar : DEFAULT_AVATAR;                 // 🚀2️⃣ üye listesi bir an eski kaldıysa sayfa bozulmasın
     const fitComments = comments.filter(c => c.fitId === fit.id);       // bu kombinin yorumları
 
     // Yorum listesi (yoksa "Henüz yorum yok."). Sil butonu sadece kendi yorumunda.
@@ -108,8 +150,8 @@ async function showFeed() {
         }
         commentsHTML += `
           <li>
-            <b>${comment.user}:</b> ${escapeHTML(comment.text)}
-            <button type="button" class="reply-button" data-user="${comment.user}">Yanıtla</button>
+            <b>${escapeHTML(comment.user)}:</b> ${escapeHTML(comment.text)}
+            <button type="button" class="reply-button" data-user="${escapeHTML(comment.user)}">Yanıtla</button>
             ${deleteButton}
           </li>`;
       });
@@ -141,21 +183,21 @@ async function showFeed() {
     const article = document.createElement("article");
     article.innerHTML = `
       <header>
-        <img src="${user.avatar}" alt="${fit.user} profil fotoğrafı" width="40" height="40">
+        <img src="${avatar}" alt="${escapeHTML(fit.user)} profil fotoğrafı" width="40" height="40">
         <div>
-          <a href="profile.html?user=${fit.user}">${fit.user}</a>
+          <a href="profile.html?user=${encodeURIComponent(fit.user)}">${escapeHTML(fit.user)}</a>
           <small>bugün ${fit.time}</small>
         </div>
       </header>
 
-      <img src="${fit.photo}" alt="${fit.user} kombini" width="300">
+      <img src="${fit.photo}" alt="${escapeHTML(fit.user)} kombini" width="300">
 
       <p>${escapeHTML(fit.caption)}</p>
       ${ownerButtons}
 
       <p>
         ${voteHTML}
-        <span>${voteCount} oy</span>
+        <span>${fit.voteCount} oy</span>
       </p>
 
       <section>
@@ -163,7 +205,7 @@ async function showFeed() {
         ${commentsHTML}
         <form>
           <label for="comment-${fit.id}">Yorum yaz</label>
-          <input type="text" id="comment-${fit.id}" name="comment" placeholder="Yorumun...">
+          <input type="text" id="comment-${fit.id}" name="comment" placeholder="Yorumun..." maxlength="500">
           <button type="submit">Gönder</button>
           <p class="comment-error"></p>
         </form>
@@ -174,6 +216,8 @@ async function showFeed() {
     const form = article.querySelector("form");
     const input = article.querySelector("input");
     const commentError = article.querySelector(".comment-error");
+    const commentButton = form.querySelector("button");
+    input.value = drafts[input.id] || "";   // 🚀2️⃣ yarım kalan yazıyı geri koy
 
     // Yorum ekleme: boşsa hata, değilse kaydet ve akışı yeniden çiz
     form.addEventListener("submit", async function (e) {
@@ -183,8 +227,19 @@ async function showFeed() {
         commentError.textContent = "Yorum boş olamaz.";
         return;
       }
-      await addComment(fit.id, currentUser, text);
-      showFeed();
+      // 🚀2️⃣ Cevap gelene kadar buton kilitli; kaydedilemezse yazı kutuda kalır, sebebi altında yazar
+      commentError.textContent = "";
+      commentButton.disabled = true;
+      try {
+        await addComment(fit.id, text);
+        // gönderildi: kutuyu boşalt ki yarım yorum gibi geri konmasın (akış bu arada yeniden çizildiyse kutu yenidir, id ile bul)
+        const box = document.getElementById(input.id);
+        if (box !== null) box.value = "";
+        await showFeed();
+      } catch (error) {
+        commentError.textContent = errorMessage(error);
+      }
+      commentButton.disabled = false;
     });
 
     // Yanıtla: kutuya "@kullanici " yaz (yanıt = başında @ olan normal yorum)
@@ -197,9 +252,8 @@ async function showFeed() {
 
     // Sil: sadece kendi yorumlarında var; o yorumu sil ve akışı yeniden çiz
     article.querySelectorAll(".delete-button").forEach(function (button) {
-      button.addEventListener("click", async function () {
-        await deleteComment(button.dataset.id);
-        showFeed();
+      button.addEventListener("click", function () {
+        runAction(button, () => deleteComment(button.dataset.id));
       });
     });
 
@@ -210,51 +264,57 @@ async function showFeed() {
     const deleteFitButton = article.querySelector(".delete-fit");
     if (editButton) {
       // Düzenle: tarayıcının küçük penceresinde yeni açıklamayı sor; İptal'e basılırsa (null) bir şey yapma
-      editButton.addEventListener("click", async function () {
+      editButton.addEventListener("click", function () {
         const newCaption = prompt("Yeni açıklama:", fit.caption);
         if (newCaption === null) return;
-        await updateFit(fit.id, newCaption.trim());
-        showFeed(); //guncel veriyi seede yazdıktan sonra sayfayı yeniliyor
+        runAction(editButton, () => updateFit(fit.id, newCaption.trim())); //guncel veriyi yazdıktan sonra akışı yeniliyor
       });
 
       // Sil: önce onay sor; Tamam'a basılırsa kombini (yorumları ve oylarıyla) sil
-      deleteFitButton.addEventListener("click", async function () {
+      deleteFitButton.addEventListener("click", function () {
         if (!confirm("Bu kombin silinsin mi? Yorumları ve oyları da silinecek.")) return;
-        await deleteFit(fit.id);
-        showFeed();
+        runAction(deleteFitButton, () => deleteFit(fit.id));
       });
     }
 
     // --- Oy verme / geri alma ---
     // 🎥8️⃣ Plan 8. hafta "oylama (günde bir oy, kendi kombinine oy verilemez)".
     // Butonlar sadece başkasının kartında var; kartta hangisi yoksa o değişken boş (null) olur.
-    // "Günün en iyisi seç": addVote bugünkü eski oyumu silip bu kombine yeni oy yazar.
+    // "Günün en iyisi seç": addVote bugünkü oyumu bu kombine verir (başka kombindeyse buraya taşır).
     // "✓ Oyun burada": removeVote bugünkü oyumu siler. İkisinden sonra akış yeniden çizilir.
     const voteButton = article.querySelector(".vote-button");
     if (voteButton) {
-      voteButton.addEventListener("click", async function () {
-        await addVote(currentUser, fit.id);
-        showFeed();
+      voteButton.addEventListener("click", function () {
+        runAction(voteButton, () => addVote(fit.id));
       });
     }
     const unvoteButton = article.querySelector(".unvote-button");
     if (unvoteButton) {
-      unvoteButton.addEventListener("click", async function () {
-        await removeVote(currentUser);
-        showFeed();
+      unvoteButton.addEventListener("click", function () {
+        runAction(unvoteButton, () => removeVote());
       });
     }
 
     fitList.appendChild(article);   // kartı sayfaya ekle
   });
+
+  // 🚀2️⃣ İmleç bir yorum kutusundaydıysa oraya geri koy (yazarken kesilmesin). preventScroll: sayfa kaymasın
+  if (focusedId in drafts) {
+    const box = document.getElementById(focusedId);
+    if (box !== null) {
+      box.focus({ preventScroll: true });
+      box.setSelectionRange(box.value.length, box.value.length);   // imleç yazının sonunda dursun
+    }
+  }
 }
 
 showFeed();
 
 
 // --- Kombin paylaşma ---
-// 🎥7️⃣ Plan 7. hafta "fotoğraf yükleyerek kombin ekleme (tür ve boyut doğrulamalı)".
-// Fotoğraf seçilince: resim mi, 500 KB'tan küçük mü kontrol edilir; uygunsa kutuda önizlenir.
+// 🎥7️⃣ Plan 7. hafta "fotoğraf yükleyerek kombin ekleme".
+// Fotoğraf seçilince: resim mi kontrol edilir; uygunsa kutuda önizlenir.
+// 🚀2️⃣ 500 KB sınırı kaldırıldı: fotoğrafı yüklemeden önce storage.js küçültüyor (resizeImage).
 // Paylaş'a basınca: fotoğraf yoksa hata; varsa addFit ile kaydedilir, akış yeniden çizilir.
 const fitForm = document.getElementById("fit-form");
 const photoInput = document.getElementById("fit-photo");
@@ -262,13 +322,13 @@ const captionInput = document.getElementById("fit-caption");
 const photoBox = document.getElementById("photo-box");
 const fitError = document.getElementById("fit-error");
 const emptyBoxHTML = photoBox.innerHTML;   // kutunun ilk hali (kamera + yazılar); sıfırlarken geri konur
-const MAX_SIZE = 500 * 1024;               // 500 KB (bayt olarak)
-let photoData = "";                        // seçilen fotoğrafın yazıya çevrilmiş hali (kaydedilecek olan)
+const shareButton = fitForm.querySelector("button");
+let photoFile = null;                      // 🚀2️⃣ seçilen fotoğraf dosyası (seçilmediyse null)
 
-// Fotoğraf seçilince: tür ve boyut kontrolü, uygunsa önizleme
+// Fotoğraf seçilince: tür kontrolü, uygunsa önizleme
 photoInput.addEventListener("change", function () {
   const file = photoInput.files[0];
-  photoData = "";
+  photoFile = null;
   fitError.textContent = "";
   photoBox.innerHTML = emptyBoxHTML;
 
@@ -278,49 +338,76 @@ photoInput.addEventListener("change", function () {
     photoInput.value = "";
     return;
   }
-  if (file.size > MAX_SIZE) {
-    fitError.textContent = "Fotoğraf çok büyük (en fazla 500 KB).";
-    photoInput.value = "";
-    return;
-  }
 
-  // Dosyayı localStorage'a yazılabilecek metne (base64) çevir; bitince kutuda göster
-  const reader = new FileReader();
-  reader.addEventListener("load", function () {
-    photoData = reader.result;
-    photoBox.innerHTML = `<img src="${photoData}" alt="Seçilen fotoğraf"><small>Değiştirmek için tıkla</small>`;
+  // 🚀2️⃣ createObjectURL: dosyaya, sadece bu sayfada çalışan geçici bir adres verir; img bununla gösterir
+  photoFile = file;
+  const previewURL = URL.createObjectURL(file);
+  photoBox.innerHTML = `<img src="${previewURL}" alt="Seçilen fotoğraf"><small>Değiştirmek için tıkla</small>`;
+  const preview = photoBox.querySelector("img");
+  preview.addEventListener("load", function () {
+    URL.revokeObjectURL(previewURL);   // gösterildi, geçici adrese gerek kalmadı
   });
-  reader.readAsDataURL(file);
+  // Tarayıcı bu dosyayı açamıyorsa (bozuk ya da ör. HEIC) Paylaş'a basmayı beklemeden söyle.
+  // if: bu arada başka fotoğraf seçildiyse ona dokunma
+  preview.addEventListener("error", function () {
+    URL.revokeObjectURL(previewURL);
+    if (photoFile !== file) return;
+    photoFile = null;
+    photoInput.value = "";
+    photoBox.innerHTML = emptyBoxHTML;
+    fitError.textContent = errorMessage(makeError("photo_unreadable"));
+  });
 });
 
 // Paylaş: fotoğraf yoksa hata; varsa kaydet, formu sıfırla, akışı yeniden çiz
 fitForm.addEventListener("submit", async function (e) {
   e.preventDefault();
-  if (photoData === "") {
+  if (photoFile === null) {
     fitError.textContent = "Önce bir fotoğraf seç.";
     return;
   }
-  const currentUser = await getSession();
-  await addFit(currentUser, photoData, captionInput.value.trim());
-  fitForm.reset();
-  photoData = "";
-  photoBox.innerHTML = emptyBoxHTML;
-  showFeed();
+
+  // 🚀2️⃣ Yükleme birkaç saniye sürebilir: buton kilitlensin (iki kere basılıp çift paylaşılmasın), fotoğraf değiştirilemesin
+  fitError.textContent = "";
+  hidePageError();
+  shareButton.disabled = true;
+  photoInput.disabled = true;
+  shareButton.textContent = "Paylaşılıyor…";
+
+  try {
+    await addFit(photoFile, captionInput.value.trim());
+    // Oldu: formu sıfırla, akışı yeniden çiz
+    fitForm.reset();
+    photoFile = null;
+    photoBox.innerHTML = emptyBoxHTML;
+    showFeed();
+  } catch (error) {
+    fitError.textContent = errorMessage(error);   // olmadı: fotoğraf ve açıklama formda kalır, tekrar denenebilir
+  }
+
+  shareButton.disabled = false;
+  photoInput.disabled = false;
+  shareButton.textContent = "Paylaş";
 });
 
 
 // ----------------------------------------------------------------------
 // BİZİM YAZDIĞIMIZ FONKSİYONLAR
 //   escapeHTML(metin)     kullanıcı yazısındaki < > işaretlerini zararsız yapar
-//   showRanking()         🎥8️⃣ bugünün sıralama tablosunu (sadece oy alanlar) çizer; showFeed çağırır
+//   showRanking(sıralama) 🎥8️⃣ bugünün sıralama tablosunu (sadece oy alanlar) çizer; showFeed çağırır
+//   runAction(buton, iş)  🚀2️⃣ butonu kilitler, işi yapar, hata varsa gösterir, akışı yeniden çizer
 //   showFeed()            bugünün kombinlerini kart olarak çizer, yorum ve oy butonlarını
 //                         çalıştırır; yorum/kombin/oy eklenince, düzenlenince, silinince tekrar çağrılır
-//   (isimsiz) change      🎥7️⃣ fotoğraf seçilince tür + boyut kontrolü ve önizleme
+//   (isimsiz) change      🎥7️⃣ fotoğraf seçilince tür kontrolü ve önizleme
 //   (isimsiz) submit      🎥7️⃣ Paylaş: fotoğraf seçildi mi, addFit, akışı yeniden çiz
 //
 // STORAGE.JS'TEN KULLANILANLAR
-//   getFits, getUsers, getVotes, getComments, getSession, getToday,
-//   addComment, deleteComment, addFit, updateFit, deleteFit (🎥7️⃣), addVote, removeVote, getRanking (🎥8️⃣)
+//   getFits, getUsers, getMyVote (🚀2️⃣), getComments, getSession, getToday,
+//   addComment, deleteComment, addFit, updateFit, deleteFit (🎥7️⃣), addVote, removeVote, getRanking (🎥8️⃣),
+//   errorMessage, makeError, DEFAULT_AVATAR (🚀2️⃣)
+//
+// SESSION.JS'TEN KULLANILANLAR
+//   showPageError, hidePageError (🚀2️⃣)
 //
 // KULLANILAN HAZIR FONKSİYONLAR
 //   document.getElementById("fit-list")  kartların konacağı yeri bulur
@@ -335,17 +422,18 @@ fitForm.addEventListener("submit", async function (e) {
 //   metin.replaceAll(a, b)               escapeHTML'de işaretleri değiştirir
 //   input.focus()                        imleci yorum kutusuna götürür
 //   🎥7️⃣ input.files[0]                  dosya kutusunda seçilen dosya (yoksa undefined)
-//   🎥7️⃣ file.type / file.size           dosyanın türü ("image/jpeg") / boyutu (bayt)
+//   🎥7️⃣ file.type                       dosyanın türü ("image/jpeg")
 //   🎥7️⃣ metin.startsWith("image/")      metin bununla mı başlıyor (resim mi kontrolü)
-//   🎥7️⃣ new FileReader()                dosyayı okuyan hazır araç
-//   🎥7️⃣ reader.readAsDataURL(file)      dosyayı img src'ye konabilen metne çevirir;
-//                                         bitince "load" olayı olur, sonuç reader.result'ta
+//   🚀2️⃣ URL.createObjectURL(file)       dosyaya img src'ye konabilen geçici adres verir (revokeObjectURL: adresi iptal eder)
+//   🚀2️⃣ Promise.all([a, b])             işleri aynı anda başlatır, hepsi bitince sonuçları verir
+//   🚀2️⃣ try { } catch (error) { }       içerideki iş hata fırlatırsa catch kısmı çalışır
+//   🚀2️⃣ encodeURIComponent(metin)       metni adrese yazılabilir hale getirir
+//   🚀2️⃣ input.setSelectionRange(a, b)   imleci yazının istenen yerine koyar
 //   🎥7️⃣ form.reset()                    formdaki kutuları boşaltır
 //   🎥7️⃣ prompt("soru", "eski yazı")      küçük pencerede yazı sorar; Tamam → yazılan, İptal → null
 //   🎥7️⃣ confirm("soru")                  Tamam / İptal penceresi; Tamam → true, İptal → false
 //   🎥8️⃣ tr.className = "birinci"        etikete class verir (class="birinci" yazmakla aynı)
-//   🎥9️⃣ liste.sort(...) + a.localeCompare(b)   listeyi yazıya göre sıralar (burada saat: "09:41" < "10:30")
-//   .innerHTML, .textContent, .dataset, .length (fonksiyon değil, özellik)
-//        içine HTML yaz / yazı yaz / data- bilgisini oku / kaç eleman var
+//   .innerHTML, .textContent, .dataset, .disabled, .length (fonksiyon değil, özellik)
+//        içine HTML yaz / yazı yaz / data- bilgisini oku / kilitli mi / kaç eleman var
 
 // ----------------------------------------------------------------------
