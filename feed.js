@@ -55,7 +55,7 @@ function showRanking(ranking) {
     }
     tr.innerHTML = `
       <td>${row.rank}</td>
-      <td><img src="${row.fit.photo}" alt="${escapeHTML(row.fit.user)} kombini" width="50"></td>
+      <td><img class="buyut" src="${row.fit.photo}" alt="${escapeHTML(row.fit.user)} kombini" width="50"></td>
       <td>${userLink(row.fit.user)}</td>
       <td>${row.voteCount}</td>
     `;
@@ -114,6 +114,7 @@ async function showFeed() {
     return;
   }
   if (run !== feedRun) return;   // bu arada akış yeniden istenmiş, bu cevap eski
+  const firstDraw = !feedReady;  // 🚀4️⃣ ilk çizim mi (bildirimden gelindiyse sadece ilkinde karta kaydırılacak)
   feedReady = true;
 
   showRanking(ranking);   // 🎥8️⃣ sıralama tablosunu da yeniden çiz
@@ -183,17 +184,19 @@ async function showFeed() {
     }
 
     // Kart: feed.html'deki elle yazılmış kartın aynısı, değişen yerlere veri konuyor
+    // 🚀3️⃣ Profil fotoğrafı da isim gibi profile gidiyor; class="buyut" olan fotoğraf tıklanınca büyüyor (photo-viewer.js)
     const article = document.createElement("article");
+    article.id = "fit-" + fit.id;   // 🚀4️⃣ bildirimden gelen "feed.html#fit-..." linki bu kartı bulsun
     article.innerHTML = `
       <header>
-        <img src="${avatar}" alt="${escapeHTML(fit.user)} profil fotoğrafı" width="40" height="40">
+        <a href="profile.html?user=${encodeURIComponent(fit.user)}"><img src="${avatar}" alt="${escapeHTML(fit.user)} profil fotoğrafı" width="40" height="40"></a>
         <div>
           <a href="profile.html?user=${encodeURIComponent(fit.user)}">${escapeHTML(fit.user)}</a>
           <small>bugün ${fit.time}</small>
         </div>
       </header>
 
-      <img src="${fit.photo}" alt="${escapeHTML(fit.user)} kombini" width="300">
+      <img class="buyut" src="${fit.photo}" alt="${escapeHTML(fit.user)} kombini" width="300">
 
       <p class="aciklama">${escapeHTML(fit.caption)}</p>
       ${ownerButtons}
@@ -359,6 +362,10 @@ async function showFeed() {
     fitList.appendChild(article);   // kartı sayfaya ekle
   });
 
+  if (firstDraw) {
+    scrollToFit(fitList);   // 🚀4️⃣ adreste #fit-... varsa o karta kaydır (links.js)
+  }
+
   // 🚀2️⃣ İmleç bir yorum kutusundaydıysa oraya geri koy (yazarken kesilmesin). preventScroll: sayfa kaymasın
   if (focusedId in drafts) {
     const box = document.getElementById(focusedId);
@@ -472,7 +479,7 @@ fitForm.addEventListener("submit", async function (e) {
 //   showPageError, hidePageError (🚀2️⃣)
 //
 // LINKS.JS'TEN KULLANILANLAR
-//   userLink, commentHTML (🚀3️⃣)
+//   userLink, commentHTML (🚀3️⃣), scrollToFit (🚀4️⃣)
 //
 // KULLANILAN HAZIR FONKSİYONLAR
 //   document.getElementById("fit-list")  kartların konacağı yeri bulur

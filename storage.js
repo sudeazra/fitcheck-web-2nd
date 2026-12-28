@@ -7,6 +7,7 @@
 //   🚀1️⃣ Adım 1  Kullanıcılar, kayıt, giriş, oturum .......... Supabase'de  ("--- Hatalar ---", "--- Kullanıcılar ---", "--- Kayıt ve oturum ---")
 //   🚀2️⃣ Adım 2  Kombinler, yorumlar, oylar, sıralama ........ Supabase'de  ("--- Fotoğraflar ---" ve sonrası)
 //   🚀3️⃣ Adım 3  Profil düzenleme, hesap silme ............... "--- Profil düzenleme ve hesap silme ---"
+//   🚀4️⃣ Adım 4  Bildirimler ................................. "--- Bildirimler ---"
 //
 // PLANA GORE İŞLER
 //   5. hafta  Veri katmanı .................................... bu dosyanın tamamı
@@ -175,8 +176,8 @@ async function clearSession() {
 
 // Fotoğrafı yüklemeden önce küçültür: en uzun kenarı maxSide piksel, biçimi JPEG olur (5 MB'lık fotoğraf 200-300 KB civarına iner).
 // Kullanıcıya boyut sınırı bu yüzden yok; sayfa da hızlı açılır.
-// 🚀3️⃣ square true ise ortadan kare keser (profil fotoğrafı)
-async function resizeImage(file, maxSide, square = false) {
+// 🚀3️⃣ crop verilirse fotoğrafın sadece o karesi alınır (profil fotoğrafı): { x, y, size } = sol, üst, kenar uzunluğu (fotoğrafın kendi pikseliyle)
+async function resizeImage(file, maxSide, crop = null) {
   // 1) Dosyayı resim olarak aç. "from-image": telefonun yan çektiği fotoğraf düz dursun
   let bitmap;
   try {
@@ -185,15 +186,17 @@ async function resizeImage(file, maxSide, square = false) {
     throw makeError("photo_unreadable");   // bozuk dosya ya da tarayıcının tanımadığı tür (ör. HEIC)
   }
 
-  // 🚀3️⃣ Resmin hangi parçası alınacak? Normalde tamamı; kare istenirse ortadaki en büyük kare
+  // 🚀3️⃣ Resmin hangi parçası alınacak? Normalde tamamı; crop verildiyse sadece o kare
+  let partX = 0;
+  let partY = 0;
   let partWidth = bitmap.width;
   let partHeight = bitmap.height;
-  if (square) {
-    partWidth = Math.min(bitmap.width, bitmap.height);
-    partHeight = partWidth;
+  if (crop !== null) {
+    partX = crop.x;
+    partY = crop.y;
+    partWidth = crop.size;
+    partHeight = crop.size;
   }
-  const partX = (bitmap.width - partWidth) / 2;      // soldan ne kadar atlanacak
-  const partY = (bitmap.height - partHeight) / 2;    // üstten ne kadar atlanacak
 
   // 2) Yeni ölçü: en uzun kenar maxSide olacak kadar küçült. Math.min(1, ...): zaten küçük olan büyütülmesin
   const scale = Math.min(1, maxSide / Math.max(partWidth, partHeight));
@@ -248,15 +251,15 @@ async function removePhoto(path) {
 // 🚀3️⃣ Sadece kendi profilinde kullanılır (profile-edit.js). Başkasınınkini değiştirmeyi veri tabanı da engeller.
 
 // Bio ve profil fotoğrafını kaydeder, profilin yeni halini döndürür: { username, bio, avatar }
-// file: yeni fotoğraf (yoksa null) · removeAvatar: true ise fotoğraf kaldırılır. İkisi de yoksa fotoğrafa dokunulmaz.
+// file: yeni fotoğraf (yoksa null) · crop: fotoğrafın hangi karesi alınacak (profile-edit.js, getCrop) · removeAvatar: true ise fotoğraf kaldırılır. İkisi de yoksa fotoğrafa dokunulmaz.
 // Sıra: yeni fotoğrafı yükle → profili güncelle → eski dosyayı sil. Arada hata olursa eski fotoğraf yerinde kalır.
-async function updateProfile(bio, file, removeAvatar) {
+async function updateProfile(bio, file, crop, removeAvatar) {
   const username = await getSession();
   const old = check(await db.from("profiles").select("avatar").eq("username", username).single());
 
   const changes = { bio: bio };
   if (file !== null) {
-    changes.avatar = await uploadPhoto(await resizeImage(file, 400, true));   // 400x400 kare
+    changes.avatar = await uploadPhoto(await resizeImage(file, 800, crop));   // en fazla 800x800 kare (tıklanınca büyük açılıyor, net görünsün)
   } else if (removeAvatar) {
     changes.avatar = null;   // boş = varsayılan resim
   }
@@ -453,6 +456,34 @@ async function deleteComment(commentId) {
   check(await db.from("comments").delete().eq("id", commentId));
 }
 
+// --- Bildirimler ---
+// 🚀4️⃣ Bildirimleri veri tabanı ekler (supabase.sql, 5. ve 6. bölüm). Herkes sadece kendi bildirimlerini okuyabilir.
+
+// Son 50 bildirim, en yeni başta: { id, type, actor, isRead, createdAt, fit }
+// type: "comment" / "reply" / "vote" · actor: yapan kişi (oyda null, gizli)
+// fit:fits(...): bildirimin ait olduğu kombini de aynı istekte getirir (fit_id ile bağlı oldukları için)
+async function getNotifications() {
+  const rows = check(await db.from("notifications")
+    .select(`id, type, actor, isRead:is_read, createdAt:created_at, fit:fits(${FIT_COLUMNS})`)
+    .order("created_at", { ascending: false }).limit(50));
+  rows.forEach(function (row) {
+    toFit(row.fit);   // fotoğraf yolunu adrese çevir
+  });
+  return rows;
+}
+
+// Okunmamış bildirim sayısı (menüdeki sayı). count: say · head: satırları gönderme, sadece sayıyı ver
+async function getUnreadCount() {
+  const result = await db.from("notifications").select("id", { count: "exact", head: true }).eq("is_read", false);
+  check(result);
+  return result.count;
+}
+
+// Verilen zamana kadarki (o an dahil) bildirimleri okundu yapar. lte: "less than or equal", küçük ya da eşit
+async function markNotificationsRead(until) {
+  check(await db.from("notifications").update({ is_read: true }).eq("is_read", false).lte("created_at", until));
+}
+
 
 // ----------------------------------------------------------------------
 // BİZİM YAZDIĞIMIZ FONKSİYONLAR
@@ -467,10 +498,10 @@ async function deleteComment(commentId) {
 //   signIn(eposta, şifre) 🚀1️⃣ oturum açar (setSession'ın yerine)
 //   getSession()          şu an kim giriş yapmış (yoksa null)
 //   clearSession()        çıkış: oturumu kapatır
-//   resizeImage(dosya, ölçü, kare)  🚀2️⃣ fotoğrafı küçültüp JPEG yapar (🚀3️⃣ kare: ortadan kare keser)
+//   resizeImage(dosya, ölçü, kare)  🚀2️⃣ fotoğrafı küçültüp JPEG yapar (🚀3️⃣ kare: sadece o parçayı alır)
 //   uploadPhoto(dosya)              🚀2️⃣ fotoğrafı depoya yükler, dosya yolunu verir
 //   removePhoto(yol)                🚀2️⃣ depodaki dosyayı siler
-//   updateProfile(bio, dosya, kaldır)    🚀3️⃣ bio ve profil fotoğrafını kaydeder, yeni profili verir
+//   updateProfile(bio, dosya, kare, kaldır)  🚀3️⃣ bio ve profil fotoğrafını kaydeder, yeni profili verir
 //   deleteAccount(şifre)            🚀3️⃣ şifreyi kontrol eder; fotoğrafları ve hesabı siler
 //   toFit(satır) / toRankingRow(satır)   🚀2️⃣ tablodan gelen satırı sayfaların kullandığı şekle çevirir
 //   getFits(tarih)        o günün kombinlerini verir
@@ -487,12 +518,16 @@ async function deleteComment(commentId) {
 //   getComments(fitIds)   o kombinlerin yorumlarını verir
 //   addComment(fitId, text)         yeni yorum ekler
 //   deleteComment(id)     o id'li yorumu siler
+//   getNotifications()              🚀4️⃣ son 50 bildirim
+//   getUnreadCount()                🚀4️⃣ okunmamış bildirim sayısı
+//   markNotificationsRead(zaman)    🚀4️⃣ o zamana kadarkileri okundu yapar
 //
 // SUPABASE KÜTÜPHANESİNDEN KULLANILANLAR
 //   db.from("tablo").select("sütunlar")           🚀1️⃣ tablodan satırları okur ("yeni_ad:sütun" → o adla verir)
 //   .insert({...}) / .update({...}) / .delete()   🚀2️⃣ satır ekler / değiştirir / siler
 //   .upsert({...}, { onConflict: "..." })         🚀2️⃣ yoksa ekler, varsa değiştirir
-//   .eq / .lt / .gt / .in("sütun", değer)         eşit / küçük / büyük / listedekilerden biri olan satırlar
+//   .eq / .lt / .lte / .gt / .in("sütun", değer)  eşit / küçük / küçük-eşit / büyük / listedekilerden biri olan satırlar
+//   .limit(n)                                     🚀4️⃣ en fazla n satır verir
 //   .order("sütun")                               sıralar ({ ascending: false } → büyükten küçüğe)
 //   .range(ilk, son)                              🚀2️⃣ sadece o sıradaki satırları verir
 //   .maybeSingle()                                🚀1️⃣ liste yerine tek satır (yoksa null) verir

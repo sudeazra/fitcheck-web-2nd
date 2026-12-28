@@ -108,8 +108,9 @@ async function showHistory(username) {
 
       // 🚀2️⃣ loading="lazy": fotoğraf, ekrana yaklaşınca indirilsin (geçmiş uzayınca hepsi birden inmesin)
       const article = document.createElement("article");
+      article.id = "fit-" + fit.id;   // 🚀4️⃣ bildirimden gelen "history.html?user=...#fit-..." linki bu kartı bulsun
       article.innerHTML = `
-        <img src="${fit.photo}" alt="${escapeHTML(fit.user)} kombini" width="250" loading="lazy">
+        <img class="buyut" src="${fit.photo}" alt="${escapeHTML(fit.user)} kombini" width="250" loading="lazy">
         <p>${escapeHTML(fit.caption)}</p>
         <p><small>${fit.time} · ${row.voteCount} oy</small></p>
         ${badgeHTML}
@@ -159,7 +160,8 @@ async function openHistory() {
     } else {
       historyUser.value = currentUser;
     }
-    showHistory(historyUser.value);
+    await showHistory(historyUser.value);
+    scrollToFit(historyDays);   // 🚀4️⃣ adreste #fit-... varsa o karta kaydır (links.js)
   } catch (error) {
     historyDays.innerHTML = "<p>Yüklenemedi.</p>";
     showPageError(errorMessage(error));
@@ -184,7 +186,7 @@ openHistory();
 //   showPageError, hidePageError (🚀2️⃣)
 //
 // LINKS.JS'TEN KULLANILANLAR
-//   userLink, commentHTML (🚀3️⃣)
+//   userLink, commentHTML (🚀3️⃣), scrollToFit (🚀4️⃣)
 //
 // KULLANILAN HAZIR FONKSİYONLAR
 //   🎥9️⃣ tarih.toLocaleDateString("tr-TR", {...})   tarihi Türkçe yazıya çevirir

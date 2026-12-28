@@ -24,6 +24,7 @@
         <li><a href="feed.html">Akış</a></li>
         <li><a href="profile.html">Profilim</a></li>
         <li><a href="history.html">Geçmiş</a></li>
+        <li><a href="notifications.html">Bildirimler <span id="unread-count" hidden></span></a></li> <!-- 🚀4️⃣ span: okunmamış sayısı, session.js yazıyor -->
         <li><a href="index.html" id="logout-link">Çıkış</a></li> <!-- 🎥5️⃣ id: session.js bu linki bulup tıklanınca oturumu kapatır -->
       </ul>
     </nav>
@@ -60,7 +61,7 @@
       <!-- 🚀3️⃣ Düzenleme görünümü -->
       <div id="profile-edit" hidden>
         <form id="profile-form" novalidate>
-          <div class="profil-kart">
+          <div class="profil-kart" id="avatar-row">
             <label for="avatar-input" id="avatar-box">
               <img id="avatar-preview" alt="Profil fotoğrafı önizlemesi" width="120" height="120">
               <small>Değiştirmek için tıkla</small>
@@ -68,6 +69,19 @@
             <!-- akıştaki paylaşma kutusuyla aynı yöntem: asıl dosya kutusu gizli, resme (label) tıklamak onu açıyor -->
             <input type="file" id="avatar-input" name="avatar-input" accept="image/*">
             <button type="button" id="remove-avatar">Fotoğrafı kaldır</button>
+          </div>
+
+          <!-- 🚀3️⃣ Fotoğraf ayarlama: yeni fotoğraf seçilince yukarıdaki satırın yerine açılır -->
+          <div id="crop-area" hidden>
+            <div id="crop-box"><img id="crop-image" alt="Ayarlanan fotoğraf"></div>
+            <!-- crop-box: yuvarlak pencere; fotoğraf içinde sürükleniyor, pencerede görünen kısım kaydediliyor -->
+            <small>Sürükleyerek yerini, çubukla boyutunu ayarla</small>
+            <input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="1" aria-label="Yakınlaştır">
+            <!-- type="range": kaydırma çubuğu. 1 = fotoğraf pencereye tam oturur, 4 = 4 kat yakın -->
+            <div class="crop-butonlari">
+              <label for="avatar-input" class="buton-etiketi">Başka fotoğraf seç</label>
+              <button type="button" id="crop-cancel">Bu fotoğraftan vazgeç</button>
+            </div>
           </div>
 
           <label for="bio-input" class="aciklama-etiketi">Bio (isteğe bağlı)</label>
@@ -139,6 +153,7 @@
   <script src="session.js"></script>
   <!-- 🎥5️⃣ sıra önemli: storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
   <script src="links.js"></script> <!-- 🚀3️⃣ yorumlardaki isimleri profil linki yapar -->
+  <script src="photo-viewer.js"></script> <!-- 🚀3️⃣ class="buyut" olan fotoğrafa tıklanınca büyük halini açar -->
   <script src="profile-edit.js"></script> <!-- 🚀3️⃣ profil düzenleme ve hesap silme; profile.js bunu kullandığı için ondan önce -->
   <script src="profile.js"></script> <!-- 🎥9️⃣ profili veriden doldurur; storage.js'teki fonksiyonları kullandığı için en sonda -->
 </body>

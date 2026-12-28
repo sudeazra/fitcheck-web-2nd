@@ -229,6 +229,7 @@ margin-bottom: 12px;
 }
 
 article > header img {
+display: block;   /* 🚀3️⃣ artık linkin içinde: altında boşluk kalmasın */
 border-radius: 50%;
 object-fit: cover;
 }
@@ -317,6 +318,58 @@ font-size: 1.5rem;
   display: none;
 }
 
+/* Fotoğraf ayarlama: yuvarlak pencere, içinde kayan fotoğraf */
+#crop-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+#crop-box {
+  position: relative;      /* içindeki fotoğraf bu kutuya göre yerleşsin */
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  overflow: hidden;        /* pencerenin dışında kalan kısım görünmesin */
+  box-shadow: 0 0 0 3px var(--pembe-acik);
+  cursor: grab;
+  touch-action: none;      /* telefonda parmakla sürüklerken sayfa kaymasın */
+}
+
+#crop-box:active {
+  cursor: grabbing;
+}
+
+#crop-image {
+  position: absolute;      /* yerini profile-edit.js (drawCrop) belirliyor */
+  max-width: none;
+  pointer-events: none;    /* tarayıcının kendi "resmi sürükle" özelliği karışmasın */
+  user-select: none;
+}
+
+#crop-zoom {
+  width: 220px;
+  padding: 0;
+  accent-color: var(--pembe-koyu);
+}
+
+.crop-butonlari {   /* dar ekranda alt alta inince yapışmasınlar */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.buton-etiketi {   /* label ama buton gibi görünsün (dosya penceresini açıyor) */
+  display: inline-block;
+  background-color: var(--pembe-acik);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
 #bio-input {
   display: block;
   width: 100%;
@@ -355,6 +408,46 @@ font-size: 1.5rem;
   text-decoration: underline;
 }
 
+/* 🚀3️⃣ Tıklanınca büyüyen fotoğraflar ve büyük hali (photo-viewer.js) */
+.buyut {
+  cursor: zoom-in;
+}
+
+#photo-dialog {
+  position: fixed;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: zoom-out;
+}
+
+#photo-dialog::backdrop {   /* arkadaki karartma */
+  background-color: rgba(58, 51, 48, 0.8);
+}
+
+#photo-dialog img {   /* ekrana sığsın, kırpılmasın; profil fotoğrafı da burada kare görünür */
+  display: block;
+  max-width: 94vw;
+  max-height: 90vh;
+  border-radius: 12px;
+}
+
+#photo-dialog button {   /* sağ üst köşede ✕ */
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+body:has(#photo-dialog[open]) {   /* büyük fotoğraf açıkken arkadaki sayfa kaymasın */
+  overflow: hidden;
+}
+
 /* 🚀3️⃣ Kart içinde açıklama düzenleme: kutu kalan genişliği kaplar, dar ekranda butonlar alta iner */
 .duzenle-satir {
   display: flex;
@@ -378,6 +471,66 @@ font-size: 1.5rem;
 
 .sil-onay p {
   margin: 0 0 8px;
+}
+
+/* 🚀4️⃣ Menüde okunmamış bildirim sayısı */
+#unread-count {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: var(--pembe-koyu);
+  color: white;
+  font-size: 0.8rem;
+  font-weight: bold;
+  text-align: center;
+}
+
+/* 🚀4️⃣ Bildirim satırı: solda küçük fotoğraf, sağda yazı ve altında zaman */
+.bildirim {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background-color: var(--krem);
+  border: 1px solid var(--pembe-acik);
+  border-radius: 12px;
+  color: var(--yazi);
+  text-decoration: none;
+}
+
+.bildirim:hover {
+  border-color: var(--pembe-koyu);
+}
+
+.bildirim.okunmadi {   /* yeni bildirim */
+  background-color: var(--sari);
+}
+
+.bildirim img {
+  flex-shrink: 0;       /* yazı uzunsa fotoğraf ezilmesin */
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.bildirim small {
+  display: block;
+  color: var(--yazi-soluk);
+}
+
+/* 🚀4️⃣ Bildirimden gelinen kart: çerçevesi birkaç saniye parlayıp söner */
+.vurgu {
+  animation: vurgu 3s ease-out;
+}
+
+article {
+  scroll-margin-top: 24px;   /* karta kaydırılınca üstteki bantlar kesilmesin */
+}
+
+@keyframes vurgu {
+  from { box-shadow: 0 0 0 5px var(--pembe-koyu); }
+  to   { box-shadow: 0 0 0 5px transparent; }
 }
 
 /* Geçmiş sayfası: günler Grid ile 2 sütun */

@@ -19,6 +19,7 @@
         <li><a href="feed.html">Akış</a></li>
         <li><a href="profile.html">Profilim</a></li>
         <li><a href="history.html">Geçmiş</a></li>
+        <li><a href="notifications.html">Bildirimler <span id="unread-count" hidden></span></a></li> <!-- 🚀4️⃣ span: okunmamış sayısı, session.js yazıyor -->
         <li><a href="index.html" id="logout-link">Çıkış</a></li> <!-- 🎥5️⃣ id: session.js bu linki bulup tıklanınca oturumu kapatır -->
       </ul>
     </nav>
@@ -67,6 +68,7 @@
   <script src="session.js"></script>
   <!-- 🎥5️⃣ sıra önemli: storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
   <script src="links.js"></script> <!-- 🚀3️⃣ yorumlardaki isimleri profil linki yapar -->
+  <script src="photo-viewer.js"></script> <!-- 🚀3️⃣ class="buyut" olan fotoğrafa tıklanınca büyük halini açar -->
   <script src="history.js"></script> <!-- 🎥9️⃣ geçmişi veriden yazar; storage.js'teki fonksiyonları kullandığı için en sonda -->
 </body>
 </html>

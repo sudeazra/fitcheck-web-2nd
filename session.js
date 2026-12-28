@@ -1,4 +1,4 @@
-// FitCheck - oturum kontrolü ve çıkış (feed, profile, history) 3 sayfada da lazımdı
+// FitCheck - oturum kontrolü ve çıkış (feed, profile, history, notifications) hepsinde lazımdı
 
 // Giriş yapılmamışsa giriş sayfasına gönder/ (koruma)
 // 🚀1️⃣ Oturum artık Supabase'den soruluyor. İnternet yoksa cevap gelmez ve hata oluşur: bu "giriş yapılmamış"
@@ -8,9 +8,24 @@ async function checkSession() {
     const currentUser = await getSession();
     if (currentUser === null) {
       window.location.href = "index.html";
+      return;
     }
+    showUnreadCount();   // 🚀4️⃣ menüdeki bildirim sayısı
   } catch (error) {
     showPageError(errorMessage(error));
+  }
+}
+
+// 🚀4️⃣ Menüde "Bildirimler"in yanına okunmamış sayısını yazar. Okunmamış yoksa gizli kalır.
+// Sayı alınamazsa sayfa bozulmasın diye hata sadece Console'a yazılır.
+async function showUnreadCount() {
+  const badge = document.getElementById("unread-count");
+  try {
+    const count = await getUnreadCount();
+    badge.textContent = count > 99 ? "99+" : count;
+    badge.hidden = (count === 0);
+  } catch (error) {
+    console.error(error);
   }
 }
 
@@ -52,11 +67,12 @@ logoutLink.addEventListener("click", async function (e) {
 // ----------------------------------------------------------------------
 // BİZİM YAZDIĞIMIZ FONKSİYONLAR
 //   checkSession()        giriş yapılmamışsa index.html'e gönderir
+//   showUnreadCount()     🚀4️⃣ menüye okunmamış bildirim sayısını yazar
 //   showPageError(mesaj)  🚀1️⃣ mesajı sayfanın en üstünde gösterir
 //   hidePageError()       🚀2️⃣ o mesajı kaldırır
 //
 // STORAGE.JS'TEN KULLANILANLAR
-//   getSession, clearSession, errorMessage (🚀1️⃣)
+//   getSession, clearSession, errorMessage (🚀1️⃣), getUnreadCount (🚀4️⃣)
 //
 // KULLANILAN HAZIR FONKSİYONLAR
 //   document.getElementById("...")       Çıkış linkini bulur

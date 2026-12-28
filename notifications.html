@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitCheck - Bildirimler</title>
+  <link rel="icon" type="image/png" href="images/apple.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <!-- 🚀4️⃣ Yeni sayfa: bildirimler. İskeleti diğer sayfalarla aynı; listeyi notifications.js veriden yazıyor. -->
+
+  <header>
+    <h1><img src="images/logo.png" alt="FitCheck" width="260" height="150"></h1>
+
+    <nav>
+      <ul>
+        <li><a href="feed.html">Akış</a></li>
+        <li><a href="profile.html">Profilim</a></li>
+        <li><a href="history.html">Geçmiş</a></li>
+        <li><a href="notifications.html">Bildirimler <span id="unread-count" hidden></span></a></li>
+        <li><a href="index.html" id="logout-link">Çıkış</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <section>
+      <h2>Bildirimler</h2>
+
+      <div id="notification-list"><p>Yükleniyor…</p></div> <!-- veri gelene kadar görünen yazı -->
+    </section>
+  </main>
+
+  <footer>
+    <p>FitCheck - ağ tabanlı programlama projesi</p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="storage.js"></script>
+  <script src="session.js"></script>
+  <script src="notifications.js"></script>
+  <!-- sıra önemli: Supabase kütüphanesi → bağlantı (db) → storage (veri işleri) → session (giriş kontrolü, menüdeki sayı) → notifications -->
+</body>
+</html>

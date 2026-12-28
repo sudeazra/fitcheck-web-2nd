@@ -165,7 +165,8 @@ En büyük adım. `storage.js`'in kalanı tabloya göre geçer, üç sayfa ona u
 
 **Profil** (sadece kendi profilinde "Profili düzenle" butonu)
 - Basınca profil kartı forma dönüşür: yuvarlak fotoğrafa tıkla → seç → önizle; "Fotoğrafı kaldır"; bio kutusu ve `0/150` sayacı; Kaydet / İptal
-- Avatar ortadan kare kesilip 400×400 yapılır
+- Avatar seçilince yuvarlak pencerede sürüklenip yakınlaştırılır; seçilen kare en fazla 800×800 kaydedilir
+- Profil ve kombin fotoğrafları tıklanınca büyük açılır (avatar kare görünür); akıştaki küçük avatar profile gider
 - `updateProfile` sırası: yenisini yükle → profili güncelle → eski dosyayı sil. Güncelleme olmazsa yeni dosya silinir
 - Bio boşsa kendi profilinde "Henüz bio eklemedin.", başkasında hiçbir şey yazmaz
 

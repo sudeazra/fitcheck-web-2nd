@@ -28,6 +28,7 @@ function showProfileInfo(user, isMine) {
   const avatar = document.getElementById("profile-avatar");
   avatar.src = user.avatar;
   avatar.alt = user.username + " profil fotoğrafı";
+  avatar.classList.toggle("buyut", user.avatar !== DEFAULT_AVATAR);   // tıklanınca büyüsün (photo-viewer.js); varsayılan resimde gerek yok
   document.getElementById("profile-name").textContent = user.username;
 
   // Bio boşsa: kendi profilinde hatırlatma, başkasının profilinde hiçbir şey
@@ -104,7 +105,7 @@ async function showProfile() {
 
     const article = document.createElement("article");
     article.innerHTML = `
-      <img src="${fit.photo}" alt="${escapeHTML(fit.user)} kombini" width="250">
+      <img class="buyut" src="${fit.photo}" alt="${escapeHTML(fit.user)} kombini" width="250">
       <p>${escapeHTML(fit.caption)}</p>
       <p><small>${fit.time} · ${fit.voteCount} oy</small></p>
 
@@ -131,7 +132,7 @@ showProfile().catch(function (error) {
 //   showProfile()         🎥9️⃣ kimin profili olduğunu bulur; bilgileri, istatistikleri ve bugünkü kombinleri yazar
 //
 // STORAGE.JS'TEN KULLANILANLAR
-//   getSession, getUsers, getUserFits (🚀2️⃣), getWinCount (🚀2️⃣), getComments, getToday, errorMessage
+//   getSession, getUsers, getUserFits (🚀2️⃣), getWinCount (🚀2️⃣), getComments, getToday, errorMessage, DEFAULT_AVATAR (🚀3️⃣)
 //
 // SESSION.JS'TEN KULLANILANLAR
 //   showPageError (🚀2️⃣)
