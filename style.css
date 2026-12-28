@@ -114,6 +114,13 @@ article {
   margin-bottom: 24px;
 }
 
+/* 🚀5️⃣ Boşluksuz çok uzun yazı ("aaaaaa…", uzun link) sayfayı yana taşırmasın: sığmazsa kelimenin ortasından da bölünsün */
+article,
+.profil-kart,
+.bildirim {
+  overflow-wrap: anywhere;
+}
+
 /* 🎥9️⃣ Kombin fotoğrafı (akış, profil, geçmiş): en fazla 440px, ortada, kırpılmadan (height: auto) */
 article > img {
   display: block;
@@ -298,7 +305,6 @@ font-size: 1.5rem;
 
 #profile-bio {
   white-space: pre-line;          /* bio'da alt satıra geçilen yerler görünsün */
-  overflow-wrap: anywhere;        /* çok uzun kelime karttan taşmasın */
 }
 
 .soluk {

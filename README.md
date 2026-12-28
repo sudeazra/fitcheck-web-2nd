@@ -1,57 +1,67 @@
-NOTICE: 4.HAFTA VIDEOSU AKSILIKLERDEN DOLAYI 22KASIM 23.59'DA YUKLENEMEYIP 23 KASIM TARIHINDE YUKLENDI 
-ama commitler ve yapılanların heps 22 kasımda tamamlandı. commit geçmişinden bakılabilir.
-
 # FitCheck
 
 Küçük bir arkadaş grubunun günlük kombinlerini paylaştığı, birbirinin kombinine
 yorum yaptığı ve her gün en beğenilen kombini oyladığı bir web sitesi.
-BLM2537 Ağ Tabanlı Programlamaya Giriş dersi dönem projesi.
-HTML, CSS ve JavaScript ile yapılmıştır. Veriler tarayıcının localStorage'ında saklanır.
-Sunucu, veritabanı veya kurulum gerektirmez.
+HTML, CSS ve JavaScript ile yapıldı; framework yok. Veriler, üyelik ve fotoğraflar
+[Supabase](https://supabase.com)'de (PostgreSQL) tutuluyor.
 
-## Nasıl çalıştırılır
-1. Depoyu indirin (Code → Download ZIP) veya `git clone` ile klonlayın.
-2. Klasörü VS Code ile açın.
-3. `index.html` dosyasına sağ tıklayıp **Open with Live Server** seçin.
-   (Live Server yoksa `index.html`'e çift tıklayarak da açılabilir.)
+BLM2537 Ağ Tabanlı Programlamaya Giriş dersi projesinin devamı. Dersteki sürüm verileri
+tarayıcının localStorage'ında tutuyordu; bu sürümde veri tabanına geçildi ve üyelik,
+profil düzenleme ve bildirimler eklendi.
+
+## Özellikler
+- Davet kodu ile kayıt, e-posta ve şifre ile giriş
+- Fotoğraf paylaşma (yüklemeden önce tarayıcıda küçültülür), açıklama düzenleme, silme
+- Yorum yazma, `@kullanıcı` ile yanıtlama, kendi yorumunu silme
+- Günde 1 oy, günün sıralaması; kimin oy verdiği gizli
+- Profil fotoğrafı (yakınlaştırıp konumlandırma), bio, hesabı silme
+- Kişilerin geçmiş kombinleri ve "Günün kazananı" rozeti
+- Yorum, yanıt ve oy bildirimleri
 
 ## Sayfalar
 | Sayfa | İçerik |
 |---|---|
 | `index.html` | Giriş formu, uygulama tanıtımı |
-| `feed.html` | Kombin paylaşma formu, bugünün sıralaması tablosu, bugünün kombinleri (oy, yorum) |
-| `profile.html` | Profil bilgileri, istatistikler (paylaşım ve kazanma sayısı), kullanıcının bugünkü kombinleri |
-| `history.html` | Kullanıcı seçimi, tarihe göre geçmiş kombinler, yorumlar, günün kazananı rozeti |
+| `register.html` | Davet kodu ile kayıt |
+| `feed.html` | Kombin paylaşma formu, bugünün sıralaması, bugünün kombinleri (oy, yorum) |
+| `profile.html` | Profil bilgileri ve düzenleme, istatistikler, bugünkü kombinler, hesap silme |
+| `history.html` | Üye seçimi, tarihe göre geçmiş kombinler, günün kazananı rozeti |
+| `notifications.html` | Bildirimler |
 
 ## Klasör yapısı
-- `style.css` — bütün sayfaların ortak stil dosyası
-- `seed.js` — başlangıç (örnek) verisi: 10 demo kullanıcı, kombinler, yorumlar ve oylar
-- `storage.js` — veri katmanı: localStorage işlemleri, oturum ve günün sıralamasının hesaplanması
-- `login.js` — giriş formu doğrulaması
-- `session.js` — giriş kontrolü ve çıkış (akış, profil, geçmiş sayfaları)
-- `feed.js` — akış sayfası: bugünün kombin kartlarını verilerden oluşturur; yorumlar (ekleme, silme, yanıtlama); kombin paylaşma (fotoğraf kontrolü ve önizleme); kendi kombinini düzenleme ve silme; oy verme ve bugünün sıralaması tablosu
-- `profile.js` — profil sayfası: profil bilgileri, paylaşım ve kazanma sayısı, bugünkü kombinler
-- `history.js` — geçmiş sayfası: seçilen kullanıcının eski kombinleri (tarihe göre) ve günün kazananı rozeti
-- `images/sample-fits/` — örnek kombin fotoğrafları (kullanıcı N'in kombinleri: sampleN, sampleN1, sampleN2 …)
-- `images/sample-profilepic/` — profil fotoğrafları (pfp1 … pfp10)
-- `images/apple.png` — site ikonu (favicon)
-- `images/logo.png` — sayfaların başlığındaki logo
-- `images/stickers/` — geniş ekranda sayfanın iki yanında görünen süsler
+- `style.css`: bütün sayfaların ortak stil dosyası
+- `supabase.sql`: veri tabanı kurulumu (tablolar, kurallar, yetkiler, fotoğraf deposu)
+- `supabase-config.js`: Supabase projesinin adresi ve publishable key'i
+- `storage.js`: veri katmanı; Supabase'e sadece bu dosya dokunur
+- `session.js`: giriş kontrolü, çıkış, menüdeki bildirim sayısı, hata kutusu
+- `links.js`: kullanıcı adı linkleri, bildirimden gelinen karta kaydırma
+- `photo-viewer.js`: fotoğrafı büyük açma
+- `login.js`, `register.js`, `feed.js`, `profile.js`, `profile-edit.js`, `history.js`, `notifications.js`: sayfaların kendi kodları
+- `images/`: logo, site ikonu, varsayılan profil resmi, kenar süsleri
+- `PLAN.md`: localStorage'dan Supabase'e geçiş planı
 
-## Demo kullanıcıları
-sude, gece, zeynep, bahar, cevat, eylul, derin, ruya, oyku, peri
-Şifreler: kullanıcı adı + 123 (ör. sude → sude123).
+## Kendi kopyanı kurmak
+1. [supabase.com](https://supabase.com)'da yeni ve boş bir proje aç.
+2. Authentication → Email ayarlarında "Confirm email"i kapat, en az şifre uzunluğunu 8 yap.
+3. `supabase.sql`'in en altındaki davet kodunu değiştirip SQL Editor'da bir kere çalıştır. Gerçek kodu depoya gönderme.
+4. `supabase-config.js`'e kendi Project URL'ini ve publishable key'ini yaz. `sb_secret_` ile başlayan anahtar siteye konmaz.
+5. `index.html`'i VS Code'da **Open with Live Server** ile aç.
+
+Davet kodunu sonradan değiştirmek için SQL Editor'da:
+```sql
+update private.settings set invite_code = 'YENI-KOD';
+```
 
 ## Notlar
-- Şifreler yalnızca demo içindir, gerçek şifre değildir.
-- Veriler tarayıcıya özeldir; farklı tarayıcı veya cihazda veriler görünmez.
-  Aynı tarayıcıda farklı kullanıcılarla giriş-çıkış yapılarak kullanılır.
-- Örnek veriler (seed.js) site ilk açıldığında localStorage'a kopyalanır.
-Örnek veriye dönmek için tarayıcının geliştirici araçlarında Application → Local Storage → Clear yapılabilir.
-- Akış, sıralama tablosu, profil ve geçmiş sayfalarının hepsi localStorage'daki verilerden JavaScript ile oluşturulur.
-- Yüklenen fotoğraflar localStorage'da metne dönüştürülerek saklanır. Fotoğraf en fazla 500 KB olabilir; tarayıcının alanı sınırlı olduğu için birkaç fotoğraftan sonra yer dolabilir (Clear ile sıfırlanır).
+- Publishable key'in kodda görünmesi normaldir. Neyin okunup yazılabileceğini veri tabanındaki yetki kuralları (RLS) belirler.
+- Gün, Türkiye saatiyle 00:00'da değişir.
+- Ücretsiz Supabase projesi bir hafta kadar az kullanılırsa uykuya alınır, panelden uyandırılır.
+- Fotoğrafın adresini bilen, üye olmasa da o fotoğrafı açabilir. Adresler rastgele olduğu için tahmin edilemez.
+- "Şifremi unuttum" henüz yok; mail göndermek için ayrı bir servis bağlamak gerekiyor.
 
-## Haftalık İlerleme
+## Haftalık İlerleme (ders sürümü)
+
+Bu bölüm, projenin localStorage kullanan ders sürümünün haftalık kaydıdır.
 
 ### Hafta 1 
 - Yapılanlar: GitHub deposu ve klasör yapısı, örnek görseller, favicon, `index.html`, `feed.html` (kazananlar tablosu dahil)
@@ -90,3 +100,7 @@ Akıştaki "dünün kazananları" tablosu, oy verildiğinde anında değişsin d
 
 ### Hafta 9
 - Yapılanlar: Profil sayfası verilerden oluşturuluyor (`profile.js`): profil bilgileri, toplam paylaşım sayısı, kazanma sayısı ve bugünkü kombinler; akıştaki bir isme tıklayınca o kişinin profili açılıyor. Geçmiş sayfası verilerden oluşturuluyor (`history.js`): seçilen kullanıcının eski kombinleri tarihe göre gruplanıyor, o günün birincisi olan kombinde "Günün kazananı" rozeti çıkıyor. Akıştaki kombinler saate göre sıralanıyor. 1. gösterimdeki geri bildirim üzerine sayfaların görünümü geliştirildi: logo, kareli arka plan, başlık kutuları, kombin kartlarında bantlar, daha büyük fotoğraflar, yeni tablo stili (1. sıra sarı) ve geniş ekranda kenar süsleri. Genel test ve telefon görünümü kontrolü yapıldı, README güncellendi.
+
+### Not
+4.HAFTA VIDEOSU AKSILIKLERDEN DOLAYI 22KASIM 23.59'DA YUKLENEMEYIP 23 KASIM TARIHINDE YUKLENDI 
+ama commitler ve yapılanların heps 22 kasımda tamamlandı. commit geçmişinden bakılabilir.
