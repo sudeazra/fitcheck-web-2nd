@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- Profil fotoğrafı olmayan üyelerin varsayılan resmi. Renkler style.css paletinden. -->
+  <rect width="120" height="120" fill="#f8c8d8"/>
+  <circle cx="60" cy="47" r="21" fill="#fffaf4"/>
+  <path d="M18 120 C18 90 36 77 60 77 C84 77 102 90 102 120 Z" fill="#fffaf4"/>
+</svg>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitCheck - Kayıt</title>
+
+  <link rel="icon" type="image/png" href="images/apple.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <!-- 🚀1️⃣ Yeni sayfa: kayıt olma. İskeleti index.html (giriş) ile aynı; formu register.js yönetiyor. -->
+
+  <header>
+    <h1><img src="images/logo.png" alt="FitCheck" width="260" height="150"></h1>
+  </header>
+
+  <main>
+
+    <section>
+      <h2>Kayıt Ol</h2>
+
+      <form id="register-form" novalidate> <!-- id: register.js formu bununla bulur · novalidate: kontrolleri tarayıcı değil JS yapıyor -->
+
+        <p>
+          <label for="invite-code">Davet kodu</label><br>
+          <input type="text" id="invite-code" name="invite-code" autocomplete="off" required>
+          <!-- kodu bilmeyen üye olamaz; asıl kontrol veri tabanında (supabase.sql, 4. bölüm) -->
+        </p>
+
+        <p>
+          <label for="username">Kullanıcı adı</label><br>
+          <input type="text" id="username" name="username" placeholder="ör. sude" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" required><br>
+          <small>3-20 karakter: küçük harf, rakam ve alt çizgi. Sonradan değiştirilemez.</small>
+          <!-- maxlength: 20 karakterden fazlası yazılamaz · autocapitalize="none": telefon ilk harfi büyütmesin -->
+        </p>
+
+        <p>
+          <label for="email">E-posta</label><br>
+          <input type="email" id="email" name="email" placeholder="ör. sude@gmail.com" autocomplete="username" required><br>
+          <small>Girişte bunu yazacaksın. Diğer üyeler görmez.</small>
+          <!-- type="email": telefonda @ işaretli klavye açılır
+               autocomplete="username": tarayıcı şifreyi kaydederken giriş adı olarak e-postayı alsın -->
+        </p>
+
+        <p>
+          <label for="password">Şifre</label><br>
+          <input type="password" id="password" name="password" autocomplete="new-password" required><br>
+          <small>En az 8 karakter.</small>
+        </p>
+
+        <p>
+          <label for="password-again">Şifre tekrar</label><br>
+          <input type="password" id="password-again" name="password-again" autocomplete="new-password" required>
+        </p>
+
+        <p id="register-error"></p> <!-- hata mesajının yeri: başta boş, register.js hata olunca içine yazar -->
+
+        <button type="submit">Kayıt ol</button>
+
+      </form>
+
+      <p>Zaten üye misin? <a href="index.html">Giriş yap</a></p>
+    </section>
+
+  </main>
+
+  <footer>
+    <p>FitCheck - ağ tabanlı programlama projesi</p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="seed.js"></script>
+  <script src="storage.js"></script>
+  <script src="register.js"></script>
+  <!-- sıra önemli: Supabase kütüphanesi → bağlantı (db) → seed (eski örnek veri, Adım 2'de kalkacak) → storage (veri işleri) → register -->
+</body>
+</html>

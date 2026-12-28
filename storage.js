@@ -1,6 +1,11 @@
 // FitCheck - veri katmanı
 // Veriyle ilgili bütün işler bu dosyada; sayfa kodları localStorage'a doğrudan dokunmaz.
 // Fonksiyonlar async: ileride veritabanına geçilirse sadece bu dosya değişir.
+// 🚀 Veri tabanına (Supabase) geçiş başladı. Supabase'e sadece bu dosya dokunur: db (supabase-config.js) başka dosyada kullanılmaz.
+//
+// SUPABASE GEÇİŞİ
+//   🚀1️⃣ Adım 1  Kullanıcılar, kayıt, giriş, oturum .......... Supabase'de  ("--- Hatalar ---", "--- Kullanıcılar ---", "--- Kayıt ve oturum ---")
+//   Adım 2       Kombinler, yorumlar, oylar, sıralama ........ şimdilik hâlâ localStorage'da
 //
 // PLANA GORE İŞLER
 //   5. hafta  Veri katmanı (localStorage) ..................... bu dosyanın tamamı
@@ -11,10 +16,46 @@
 //   8. hafta  Oylama (günde bir oy) ........................... "--- Oylar ---" → addVote, removeVote
 //   8. hafta  Günün sıralaması (beraberlikler dahil) .......... "--- Günün sıralaması ---" → getRanking
 
-// İlk açılış: localStorage'da kullanıcılar yoksa örnek veriyi (SEED) kopyala
-if (localStorage.getItem("users") === null) {
-  localStorage.setItem("users", JSON.stringify(SEED.users));   //  JSON.stringify(...)  → dizi kaybolmasın diye saklamak için metne cevirir (localStorage sadece metin saklıyor).
+// 🚀1️⃣ Kullanıcılar ve oturum artık Supabase'de; eski sürümün tarayıcıda bıraktığı kayıtları temizle (yoksa bir şey yapmaz)
+localStorage.removeItem("users");
+localStorage.removeItem("currentUser");
 
+// --- Hatalar ---
+// 🚀1️⃣ Supabase hatayı fırlatmaz, cevabın içinde verir: { data: ..., error: ... }.
+// check: cevapta hata varsa fırlatır (sayfadaki catch yakalar), yoksa sadece veriyi döndürür.
+function check(result) {
+  if (result.error) {
+    throw result.error;
+  }
+  return result.data;
+}
+
+// Hata kodu → kullanıcıya gösterilecek mesaj. İlk üçü supabase.sql'deki check_signup'tan, diğerleri Supabase'in üyelik sisteminden gelir.
+const ERROR_MESSAGES = {
+  bad_code: "Davet kodu yanlış.",
+  taken: "Bu kullanıcı adı alınmış.",
+  bad_username: "Bu kullanıcı adı kullanılamaz.",
+  signup_failed: "Kayıt tamamlanamadı. Davet kodunu ve kullanıcı adını kontrol edip tekrar dene.",
+  invalid_credentials: "E-posta veya şifre hatalı.",
+  user_already_exists: "Bu e-posta ile zaten üye olunmuş.",
+  email_exists: "Bu e-posta ile zaten üye olunmuş.",
+  email_address_invalid: "Bu e-posta adresi kabul edilmedi, başka bir adres dene.",
+  email_not_confirmed: "Bu hesabın e-posta onayı bekliyor.",
+  weak_password: "Şifre çok zayıf, en az 8 karakter kullan.",
+  over_request_rate_limit: "Çok fazla deneme yapıldı, birkaç dakika sonra tekrar dene."
+};
+
+// Hatayı Türkçe mesaja çevirir. Listede yoksa (ör. internet yok) genel mesaj verir; asıl hata Console'da görünür.
+function errorMessage(error) {
+  console.error(error);
+  return ERROR_MESSAGES[error.code] || "Bağlanılamadı, tekrar dene.";
+}
+
+// Kendi hatamızı üretir: Supabase'inkiler gibi code'u olsun ki errorMessage ikisini de tanısın
+function makeError(code) {
+  const error = new Error(code);
+  error.code = code;
+  return error;
 }
 
 // --- Tarih ---
@@ -59,29 +100,102 @@ if (localStorage.getItem("votes") === null) {
 
 // --- Kullanıcılar ---
 
-// Bütün kullanıcıları döndürür
-async function getUsers() {
-  return JSON.parse(localStorage.getItem("users")); // duz yazı seklindeylen dogru okunamaz
+// 🚀1️⃣ Kullanıcılar Supabase'deki profiles tablosundan geliyor. Şifre ve e-posta bu tabloda yok, siteye hiç gelmez.
+
+// Profil fotoğrafı eklememiş kişilerin resmi
+const DEFAULT_AVATAR = "images/default-avatar.svg";
+
+// Tablodaki avatar sütununda dosya yolu durur (ya da boş). Sayfalar img src'ye koyabilsin diye adrese çevirir.
+function avatarURL(path) {
+  if (path === null) {
+    return DEFAULT_AVATAR;
+  }
+  return db.storage.from("photos").getPublicUrl(path).data.publicUrl;
 }
 
-// Kullanıcı adına göre tek kullanıcıyı döndürür (yoksa undefined). giriş kontrolu bunu kulanır
+// Bütün kullanıcıları döndürür (ada göre sıralı): { username, bio, avatar }
+async function getUsers() {
+  const users = check(await db.from("profiles").select("username, bio, avatar").order("username"));
+  users.forEach(function (user) {
+    user.avatar = avatarURL(user.avatar);
+  });
+  return users;
+}
+
+// Kullanıcı adına göre tek kullanıcıyı döndürür (yoksa undefined)
 async function getUser(username) {
   const users = await getUsers();
   return users.find(u => u.username === username);
 }
 
-// --- Oturum (şu an giriş yapmış kişi) ---
+// --- Kayıt ve oturum (şu an giriş yapmış kişi) ---
+// 🚀1️⃣ Oturumu Supabase tutuyor: giriş yapınca tarayıcıya bir giriş belgesi (token) yazar, süresi dolunca kendisi yeniler.
+// Eskiden Console'dan currentUser'ı değiştiren herkes başkası olabiliyordu; bu belge taklit edilemez.
 
-async function setSession(username) {
-  localStorage.setItem("currentUser", username);
+// Giriş yapan kişinin adı. Bir kere öğrenince burada durur, her soruşta internete gidilmez.
+let currentUsername = null;
+
+// Kayıttan önce: davet kodu doğru mu, kullanıcı adı uygun ve boşta mı? Değilse hata fırlatır.
+// db.rpc: supabase.sql'deki check_signup fonksiyonunu çalıştırır. Kodun doğrusu siteye gelmez, sadece sonuç gelir.
+async function checkSignup(username, code) {
+  const result = check(await db.rpc("check_signup", { p_username: username, p_code: code }));
+  if (result !== "ok") {
+    throw makeError(result);   // "bad_code", "taken" ya da "bad_username"
+  }
 }
 
+// Yeni üye oluşturur, oturumunu da açar. profiles satırını veri tabanı kendisi ekler (supabase.sql, handle_new_user).
+async function signUp(code, username, email, password) {
+  const result = await db.auth.signUp({
+    email: email,
+    password: password,
+    options: { data: { username: username, invite_code: code } }   // veri tabanı kodu burada bir kez daha kontrol eder
+  });
+  // Veri tabanı kaydı reddettiyse (ör. aynı adı o anda başkası aldı) Supabase sadece "unexpected_failure" der
+  if (result.error && result.error.code === "unexpected_failure") {
+    throw makeError("signup_failed");
+  }
+  const data = check(result);
+  // Oturum gelmediyse Supabase panelinde "Confirm email" açık kalmış demektir
+  if (data.session === null) {
+    throw makeError("email_not_confirmed");
+  }
+  currentUsername = username;
+}
+
+// Giriş: e-posta ve şifre doğruysa oturum açılır, yanlışsa hata fırlatır
+async function signIn(email, password) {
+  currentUsername = null;
+  check(await db.auth.signInWithPassword({ email: email, password: password }));
+}
+
+// Giriş yapan kişinin kullanıcı adını döndürür (giriş yapılmamışsa null)
 async function getSession() {
-  return localStorage.getItem("currentUser");
+  if (currentUsername !== null) {
+    return currentUsername;
+  }
+
+  // 1) Tarayıcıda oturum var mı? (internet yüzünden cevap alınamazsa check hata fırlatır; null dönmez, kişi atılmaz)
+  const data = check(await db.auth.getSession());
+  if (data.session === null) {
+    return null;
+  }
+
+  // 2) Oturumda kişinin id'si var; adını profiles tablosundan bul. maybeSingle: bir satır ya da null
+  const profile = check(await db.from("profiles").select("username").eq("id", data.session.user.id).maybeSingle());
+  if (profile === null) {
+    await clearSession();   // hesap panelden silinmiş ama tarayıcıda oturumu kalmış: oturumu kapat
+    return null;
+  }
+
+  currentUsername = profile.username;
+  return currentUsername;
 }
 
+// Çıkış. scope "local": sadece bu tarayıcıdan çık, telefondaki oturum açık kalsın
 async function clearSession() {
-  localStorage.removeItem("currentUser");
+  check(await db.auth.signOut({ scope: "local" }));
+  currentUsername = null;
 }
 
 // --- Kombinler ---
@@ -219,9 +333,15 @@ async function deleteComment(commentId) {
 //   getToday()            bugünün tarihi
 //   getUsers()            bütün kullanıcıları verir
 //   getUser(ad)           adı verilen tek kullanıcıyı bulur (yoksa undefined)
-//   setSession(ad)        giriş yapan kişiyi kaydeder (currentUser)
+//   check(cevap)          🚀1️⃣ Supabase cevabında hata varsa fırlatır, yoksa veriyi verir
+//   errorMessage(hata)    🚀1️⃣ hatayı Türkçe mesaja çevirir
+//   makeError(kod)        🚀1️⃣ kodu olan hata üretir
+//   avatarURL(yol)        🚀1️⃣ depodaki dosya yolunu resim adresine çevirir (boşsa varsayılan resim)
+//   checkSignup(ad, kod)  🚀1️⃣ davet kodu ve kullanıcı adı uygun mu; değilse hata fırlatır
+//   signUp(kod, ad, eposta, şifre)  🚀1️⃣ yeni üye oluşturur, oturumunu açar
+//   signIn(eposta, şifre) 🚀1️⃣ oturum açar (setSession'ın yerine)
 //   getSession()          şu an kim giriş yapmış (yoksa null)
-//   clearSession()        çıkış: currentUser'ı siler
+//   clearSession()        çıkış: oturumu kapatır
 //   getFits()             bütün kombinleri verir
 //   addFit(user, photo, caption)    🎥7️⃣ yeni kombini (bugün, şu anki saatle) listenin sonuna ekler
 //   updateFit(fitId, caption)       🎥7️⃣ o kombinin açıklamasını değiştirir
@@ -233,6 +353,14 @@ async function deleteComment(commentId) {
 //   getComments()         bütün yorumları verir
 //   addComment(fitId, user, text)   yeni yorumu id vererek listenin sonuna ekler
 //   deleteComment(id)     o id'li yorumu siler
+//
+// SUPABASE KÜTÜPHANESİNDEN KULLANILANLAR (🚀1️⃣)
+//   db.from("tablo").select("sütunlar")           tablodan satırları okur
+//   .order("sütun") / .eq("sütun", değer)         sıralar / sadece değeri eşit olan satırları alır
+//   .maybeSingle()                                liste yerine tek satır (yoksa null) verir
+//   db.rpc("fonksiyon", { ... })                  supabase.sql'deki bir fonksiyonu çalıştırır
+//   db.auth.signUp / signInWithPassword / getSession / signOut   kayıt / giriş / oturum var mı / çıkış
+//   db.storage.from("photos").getPublicUrl(yol)   depodaki dosyanın adresini verir
 //
 // KULLANILAN HAZIR FONKSİYONLAR
 //   localStorage.getItem / setItem / removeItem   tarayıcı deposundan oku / yaz / sil

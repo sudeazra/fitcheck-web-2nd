@@ -1,11 +1,28 @@
 // FitCheck - oturum kontrolü ve çıkış (feed, profile, history) 3 sayfada da lazımdı
 
 // Giriş yapılmamışsa giriş sayfasına gönder/ (koruma)
+// 🚀1️⃣ Oturum artık Supabase'den soruluyor. İnternet yoksa cevap gelmez ve hata oluşur: bu "giriş yapılmamış"
+// demek değil, o yüzden kullanıcıyı atmıyoruz, sadece mesaj gösteriyoruz.
 async function checkSession() {
-  const currentUser = await getSession();
-  if (currentUser === null) {
-    window.location.href = "index.html";
+  try {
+    const currentUser = await getSession();
+    if (currentUser === null) {
+      window.location.href = "index.html";
+    }
+  } catch (error) {
+    showPageError(errorMessage(error));
   }
+}
+
+// 🚀1️⃣ Mesajı sayfanın en üstünde gösterir. Üst üste hata olursa yeni kutu açmaz, aynı kutunun yazısını değiştirir.
+function showPageError(message) {
+  let box = document.getElementById("page-error");
+  if (box === null) {
+    box = document.createElement("p");
+    box.id = "page-error";                          // görünüşü style.css'te
+    document.querySelector("main").prepend(box);    // main'in en başına koy
+  }
+  box.textContent = message;
 }
 
 checkSession();
@@ -15,21 +32,29 @@ const logoutLink = document.getElementById("logout-link");
 
 logoutLink.addEventListener("click", async function (e) {
   e.preventDefault(); // linkin hemen sayfa değiştirmesini durdur
-  await clearSession();
-  window.location.href = "index.html";
+  try {
+    await clearSession();
+    window.location.href = "index.html";
+  } catch (error) {
+    showPageError(errorMessage(error));   // 🚀1️⃣ çıkış yapılamadıysa (internet yok) sayfada kal, sebebini yaz
+  }
 });
 
 
 // ----------------------------------------------------------------------
 // BİZİM YAZDIĞIMIZ FONKSİYONLAR
 //   checkSession()        giriş yapılmamışsa index.html'e gönderir
+//   showPageError(mesaj)  🚀1️⃣ mesajı sayfanın en üstünde gösterir
 //
 // STORAGE.JS'TEN KULLANILANLAR
-//   getSession, clearSession
+//   getSession, clearSession, errorMessage (🚀1️⃣)
 //
 // KULLANILAN HAZIR FONKSİYONLAR
 //   document.getElementById("...")       Çıkış linkini bulur
 //   link.addEventListener("click", ...)  linke tıklanınca fonksiyonu çalıştırır
 //   e.preventDefault()                   linkin hemen sayfa değiştirmesini durdurur
+//   🚀1️⃣ document.createElement("p")     yeni boş etiket üretir
+//   🚀1️⃣ main.prepend(x)                 x'i main'in en başına koyar
+//   🚀1️⃣ try { } catch (error) { }       içerideki iş hata fırlatırsa catch kısmı çalışır
 //   window.location.href (özellik)       sayfayı index.html'e götürür
 // ----------------------------------------------------------------------

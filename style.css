@@ -142,6 +142,21 @@ button {
   cursor: pointer;
 }
 
+/* 🚀1️⃣ Kilitli buton (cevap beklenirken "Kaydediliyor…" gibi): soluk görünsün */
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 🚀1️⃣ Sayfanın üstünde çıkan bağlantı hatası (session.js, showPageError) */
+#page-error {
+  background-color: var(--krem);
+  border: 1px solid var(--pembe-koyu);
+  border-radius: 12px;
+  padding: 12px 16px;
+  text-align: center;
+}
+
 /* 🎥9️⃣ Yorumlardaki Yanıtla / Sil daha küçük */
 .reply-button,
 .delete-button {
