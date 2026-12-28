@@ -32,7 +32,7 @@
   <main> <!-- asıl içerik -->
     <!-- 🎥9️⃣ Plan 8. hafta "profil sayfasının verilerden oluşturulması" (9. haftada yapıldı): sude'ye ait elle yazılmış bilgiler ve kartlar kaldırıldı;
          boş yerleri profile.js veriden dolduruyor. Adreste ?user=gece varsa gece'nin, yoksa giriş yapan kişinin profili.
-         "Profili düzenle" bölümü kaldırıldı (profil düzenleme kapsamdan çıktı). -->
+         🚀3️⃣ "Profili düzenle" geri geldi: sadece kendi profilinde, profile-edit.js yönetiyor. -->
 
     <!--  1. BÖLÜM: PROFİL BİLGİLERİ  -->
     <section class="kart"> <!-- Burası "profil bilgileri" bölümü. -->
@@ -40,6 +40,8 @@
       <h2>Profil</h2>
       <!-- h2: bölüm başlığı. h1 sayfanın başlığı, h2 bölümlerin başlığı. -->
 
+      <!-- 🚀3️⃣ Normal görünüm; düzenlerken gizlenip yerine aşağıdaki profile-edit açılıyor -->
+      <div id="profile-view">
       <div class="profil-kart">
         <img id="profile-avatar" alt="Profil fotoğrafı" width="120" height="120">
         <!-- 🎥9️⃣ src yok: profile.js kişinin fotoğrafını koyuyor -->
@@ -50,6 +52,46 @@
           <p id="profile-bio"></p>
           <!-- bio -->
         </div>
+      </div>
+      <button type="button" id="edit-profile" hidden>Profili düzenle</button>
+      <!-- hidden: başta gizli, profile.js kendi profilinse gösteriyor -->
+      </div>
+
+      <!-- 🚀3️⃣ Düzenleme görünümü -->
+      <div id="profile-edit" hidden>
+        <form id="profile-form" novalidate>
+          <div class="profil-kart">
+            <label for="avatar-input" id="avatar-box">
+              <img id="avatar-preview" alt="Profil fotoğrafı önizlemesi" width="120" height="120">
+              <small>Değiştirmek için tıkla</small>
+            </label>
+            <!-- akıştaki paylaşma kutusuyla aynı yöntem: asıl dosya kutusu gizli, resme (label) tıklamak onu açıyor -->
+            <input type="file" id="avatar-input" name="avatar-input" accept="image/*">
+            <button type="button" id="remove-avatar">Fotoğrafı kaldır</button>
+          </div>
+
+          <label for="bio-input" class="aciklama-etiketi">Bio (isteğe bağlı)</label>
+          <textarea id="bio-input" name="bio-input" rows="3" maxlength="150" placeholder="Kendini birkaç kelimeyle anlat"></textarea>
+          <small id="bio-count">0/150</small>
+
+          <p id="profile-error" class="form-hatasi"></p>
+
+          <button type="submit" id="save-profile" class="ana-buton">Kaydet</button>
+          <button type="button" id="cancel-profile">İptal</button>
+        </form>
+
+        <hr>
+
+        <!-- Hesap silme: yanlışlıkla basılmasın diye menüde değil, burada en altta. Şifre sorulmadan silinmiyor. -->
+        <button type="button" id="delete-open">Hesabımı sil</button>
+        <form id="delete-form" novalidate hidden>
+          <p><b>Hesabın kalıcı olarak silinecek.</b> Profilin, bütün kombinlerin, fotoğrafların ve yorumların gider, geri getirilemez.</p>
+          <label for="delete-password">Onaylamak için şifreni yaz</label><br>
+          <input type="password" id="delete-password" name="delete-password" autocomplete="current-password">
+          <p id="delete-error" class="form-hatasi"></p>
+          <button type="submit" id="delete-confirm" class="ana-buton">Evet, hesabımı sil</button>
+          <button type="button" id="delete-cancel">Vazgeç</button>
+        </form>
       </div>
     </section>
 
@@ -96,6 +138,8 @@
   <script src="storage.js"></script>
   <script src="session.js"></script>
   <!-- 🎥5️⃣ sıra önemli: storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
+  <script src="links.js"></script> <!-- 🚀3️⃣ yorumlardaki isimleri profil linki yapar -->
+  <script src="profile-edit.js"></script> <!-- 🚀3️⃣ profil düzenleme ve hesap silme; profile.js bunu kullandığı için ondan önce -->
   <script src="profile.js"></script> <!-- 🎥9️⃣ profili veriden doldurur; storage.js'teki fonksiyonları kullandığı için en sonda -->
 </body>
 </html>

@@ -6,6 +6,7 @@
 // SUPABASE GEÇİŞİ
 //   🚀1️⃣ Adım 1  Kullanıcılar, kayıt, giriş, oturum .......... Supabase'de  ("--- Hatalar ---", "--- Kullanıcılar ---", "--- Kayıt ve oturum ---")
 //   🚀2️⃣ Adım 2  Kombinler, yorumlar, oylar, sıralama ........ Supabase'de  ("--- Fotoğraflar ---" ve sonrası)
+//   🚀3️⃣ Adım 3  Profil düzenleme, hesap silme ............... "--- Profil düzenleme ve hesap silme ---"
 //
 // PLANA GORE İŞLER
 //   5. hafta  Veri katmanı .................................... bu dosyanın tamamı
@@ -44,6 +45,7 @@ const ERROR_MESSAGES = {
   email_not_confirmed: "Bu hesabın e-posta onayı bekliyor.",
   weak_password: "Şifre çok zayıf, en az 8 karakter kullan.",
   photo_unreadable: "Bu fotoğraf açılamadı, JPG veya PNG dene.",
+  delete_failed: "Hesap silinemedi, tekrar dene.",
   not_logged_in: "Oturumun kapanmış, tekrar giriş yap.",
   vote_closed: "Bu günün oylaması bitti.",
   own_fit: "Kendi kombinine oy veremezsin.",
@@ -173,7 +175,8 @@ async function clearSession() {
 
 // Fotoğrafı yüklemeden önce küçültür: en uzun kenarı maxSide piksel, biçimi JPEG olur (5 MB'lık fotoğraf 200-300 KB civarına iner).
 // Kullanıcıya boyut sınırı bu yüzden yok; sayfa da hızlı açılır.
-async function resizeImage(file, maxSide) {
+// 🚀3️⃣ square true ise ortadan kare keser (profil fotoğrafı)
+async function resizeImage(file, maxSide, square = false) {
   // 1) Dosyayı resim olarak aç. "from-image": telefonun yan çektiği fotoğraf düz dursun
   let bitmap;
   try {
@@ -182,17 +185,27 @@ async function resizeImage(file, maxSide) {
     throw makeError("photo_unreadable");   // bozuk dosya ya da tarayıcının tanımadığı tür (ör. HEIC)
   }
 
+  // 🚀3️⃣ Resmin hangi parçası alınacak? Normalde tamamı; kare istenirse ortadaki en büyük kare
+  let partWidth = bitmap.width;
+  let partHeight = bitmap.height;
+  if (square) {
+    partWidth = Math.min(bitmap.width, bitmap.height);
+    partHeight = partWidth;
+  }
+  const partX = (bitmap.width - partWidth) / 2;      // soldan ne kadar atlanacak
+  const partY = (bitmap.height - partHeight) / 2;    // üstten ne kadar atlanacak
+
   // 2) Yeni ölçü: en uzun kenar maxSide olacak kadar küçült. Math.min(1, ...): zaten küçük olan büyütülmesin
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(partWidth, partHeight));
   const canvas = document.createElement("canvas");   // canvas: üstüne resim çizilebilen boş alan (sayfaya eklenmiyor)
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.width = Math.max(1, Math.round(partWidth * scale));
+  canvas.height = Math.max(1, Math.round(partHeight * scale));
 
   // 3) Önce beyaz zemin (JPEG'de saydamlık yok, saydam PNG'nin arkası siyah çıkardı), sonra resim
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, partX, partY, partWidth, partHeight, 0, 0, canvas.width, canvas.height);   // alınacak parça → çizilecek yer
 
   // 4) JPEG dosyasına çevir (kalite 0.8). Depo 2 MB'tan büyüğünü almıyor: geçerse kaliteyi düşürüp tekrar dene
   for (const quality of [0.8, 0.6, 0.4]) {
@@ -228,6 +241,71 @@ async function removePhoto(path) {
   const result = await db.storage.from("photos").remove([path]);
   if (result.error) {
     console.error(result.error);
+  }
+}
+
+// --- Profil düzenleme ve hesap silme ---
+// 🚀3️⃣ Sadece kendi profilinde kullanılır (profile-edit.js). Başkasınınkini değiştirmeyi veri tabanı da engeller.
+
+// Bio ve profil fotoğrafını kaydeder, profilin yeni halini döndürür: { username, bio, avatar }
+// file: yeni fotoğraf (yoksa null) · removeAvatar: true ise fotoğraf kaldırılır. İkisi de yoksa fotoğrafa dokunulmaz.
+// Sıra: yeni fotoğrafı yükle → profili güncelle → eski dosyayı sil. Arada hata olursa eski fotoğraf yerinde kalır.
+async function updateProfile(bio, file, removeAvatar) {
+  const username = await getSession();
+  const old = check(await db.from("profiles").select("avatar").eq("username", username).single());
+
+  const changes = { bio: bio };
+  if (file !== null) {
+    changes.avatar = await uploadPhoto(await resizeImage(file, 400, true));   // 400x400 kare
+  } else if (removeAvatar) {
+    changes.avatar = null;   // boş = varsayılan resim
+  }
+
+  const result = await db.from("profiles").update(changes).eq("username", username).select("username, bio, avatar").single();
+  if (result.error && changes.avatar) {
+    await removePhoto(changes.avatar);   // profil güncellenemedi: yeni yüklenen dosya sahipsiz kalmasın
+  }
+  const profile = check(result);
+
+  // Fotoğraf değiştiyse ya da kaldırıldıysa eskisini depodan sil
+  if (old.avatar !== null && old.avatar !== profile.avatar) {
+    await removePhoto(old.avatar);
+  }
+  profile.avatar = avatarURL(profile.avatar);
+  return profile;
+}
+
+// Giriş yapan kişinin hesabını kalıcı olarak siler. Şifre yanlışsa hata fırlatır, hiçbir şey silinmez.
+async function deleteAccount(password) {
+  const data = check(await db.auth.getSession());
+  if (data.session === null) {
+    throw makeError("not_logged_in");
+  }
+  const user = data.session.user;
+
+  // 1) Şifre doğru mu? Aynı e-posta ile tekrar giriş deneyerek anlıyoruz
+  check(await db.auth.signInWithPassword({ email: user.email, password: password }));
+
+  // 2) Fotoğraf dosyaları. Hesaptan ÖNCE siliniyor: hata olursa hesap durur, kişi tekrar deneyebilir.
+  // list en fazla 100 dosya verir; klasör boşalana kadar al-sil, al-sil
+  const photos = db.storage.from("photos");
+  let files = check(await photos.list(user.id, { limit: 100 }));
+  while (files.length > 0) {
+    const removed = check(await photos.remove(files.map(file => user.id + "/" + file.name)));
+    if (removed.length === 0) {
+      throw makeError("delete_failed");   // hiçbiri silinemedi: sonsuza kadar denemesin
+    }
+    files = check(await photos.list(user.id, { limit: 100 }));
+  }
+
+  // 3) Hesap: supabase.sql'deki delete_my_account. Profil, kombinler, yorumlar ve bildirimler de onunla birlikte silinir
+  check(await db.rpc("delete_my_account"));
+
+  // 4) Tarayıcıdaki oturumu kapat. Hata olursa önemli değil: hesap silindiği için getSession zaten oturumu kapatır
+  try {
+    await clearSession();
+  } catch (error) {
+    console.error(error);
   }
 }
 
@@ -389,9 +467,11 @@ async function deleteComment(commentId) {
 //   signIn(eposta, şifre) 🚀1️⃣ oturum açar (setSession'ın yerine)
 //   getSession()          şu an kim giriş yapmış (yoksa null)
 //   clearSession()        çıkış: oturumu kapatır
-//   resizeImage(dosya, ölçü)        🚀2️⃣ fotoğrafı küçültüp JPEG yapar
+//   resizeImage(dosya, ölçü, kare)  🚀2️⃣ fotoğrafı küçültüp JPEG yapar (🚀3️⃣ kare: ortadan kare keser)
 //   uploadPhoto(dosya)              🚀2️⃣ fotoğrafı depoya yükler, dosya yolunu verir
 //   removePhoto(yol)                🚀2️⃣ depodaki dosyayı siler
+//   updateProfile(bio, dosya, kaldır)    🚀3️⃣ bio ve profil fotoğrafını kaydeder, yeni profili verir
+//   deleteAccount(şifre)            🚀3️⃣ şifreyi kontrol eder; fotoğrafları ve hesabı siler
 //   toFit(satır) / toRankingRow(satır)   🚀2️⃣ tablodan gelen satırı sayfaların kullandığı şekle çevirir
 //   getFits(tarih)        o günün kombinlerini verir
 //   getUserFits(ad)       🚀2️⃣ o kişinin bütün kombinlerini verir
@@ -418,7 +498,9 @@ async function deleteComment(commentId) {
 //   .maybeSingle()                                🚀1️⃣ liste yerine tek satır (yoksa null) verir
 //   db.rpc("fonksiyon", { ... })                  🚀1️⃣ supabase.sql'deki bir fonksiyonu çalıştırır
 //   db.auth.signUp / signInWithPassword / getSession / signOut   🚀1️⃣ kayıt / giriş / oturum var mı / çıkış
+//   .single()                                     🚀3️⃣ tek satır verir (yoksa hata)
 //   db.storage.from("photos").upload / remove / getPublicUrl     depoya dosya yükler / siler / adresini verir
+//   db.storage.from("photos").list(klasör)        🚀3️⃣ klasördeki dosyaları listeler
 //
 // KULLANILAN HAZIR FONKSİYONLAR
 //   localStorage.removeItem                       tarayıcı deposundan siler (eski sürümün kayıtları)

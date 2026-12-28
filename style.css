@@ -169,7 +169,8 @@ button:disabled {
 
 /* 🎥9️⃣ Yazı ve seçim kutuları: pembe kenarlık; tıklanınca (:focus) koyu pembe kenarlık + açık pembe hale */
 input,
-select {
+select,
+textarea {   /* 🚀3️⃣ bio kutusu */
   background-color: white;
   color: var(--yazi);
   border: 1.5px solid var(--pembe-acik);
@@ -178,7 +179,8 @@ select {
 }
 
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   outline: none;
   border-color: var(--pembe-koyu);
   box-shadow: 0 0 0 3px var(--pembe-acik);
@@ -282,6 +284,101 @@ margin: 0;
 font-size: 1.5rem;
 }
 
+
+/* 🚀3️⃣ hidden yazılan etiket her zaman gizli olsun (display: flex verilen etiketlerde hidden tek başına yetmiyor) */
+[hidden] {
+  display: none !important;
+}
+
+/* 🚀3️⃣ Profil düzenleme (profile.html, profile-edit.js) */
+#edit-profile {
+  margin-top: 16px;
+}
+
+#profile-bio {
+  white-space: pre-line;          /* bio'da alt satıra geçilen yerler görünsün */
+  overflow-wrap: anywhere;        /* çok uzun kelime karttan taşmasın */
+}
+
+.soluk {
+  color: var(--yazi-soluk);
+}
+
+#avatar-box {   /* tıklanabilir fotoğraf, altında yazısı */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--yazi-soluk);
+  cursor: pointer;
+}
+
+#avatar-input {   /* asıl dosya kutusu gizli; üstteki label açıyor (#fit-photo ile aynı yöntem) */
+  display: none;
+}
+
+#bio-input {
+  display: block;
+  width: 100%;
+  resize: vertical;   /* sadece aşağı doğru büyütülebilsin */
+}
+
+#bio-count {
+  color: var(--yazi-soluk);
+}
+
+#profile-edit hr {
+  margin: 24px 0 16px;
+  border: none;
+  border-top: 1px solid var(--pembe-acik);
+}
+
+.form-hatasi {
+  color: var(--pembe-koyu);
+  font-weight: bold;
+  margin: 8px 0;
+}
+
+/* 🚀3️⃣ Asıl işi yapan buton (Kaydet, Evet sil): Paylaş butonu gibi koyu pembe */
+.ana-buton {
+  background-color: var(--pembe-koyu);
+  color: white;
+}
+
+/* 🚀3️⃣ Profile giden isimler (yorumlar, sıralama tablosu): yazı gibi dursun, üstüne gelince altı çizilsin */
+.isim-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.isim-link:hover {
+  text-decoration: underline;
+}
+
+/* 🚀3️⃣ Kart içinde açıklama düzenleme: kutu kalan genişliği kaplar, dar ekranda butonlar alta iner */
+.duzenle-satir {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.duzenle-satir input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* 🚀3️⃣ Kart içinde silme onayı */
+.sil-onay {
+  border: 1px solid var(--pembe-koyu);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 16px 0;
+}
+
+.sil-onay p {
+  margin: 0 0 8px;
+}
 
 /* Geçmiş sayfası: günler Grid ile 2 sütun */
 .gecmis-gunler {

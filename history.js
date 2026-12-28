@@ -35,6 +35,8 @@ function formatDate(date) {
 // cevap geldiğinde numarası en son numara değilse eskimiştir, sayfaya yazılmaz.
 let historyRun = 0;
 
+let allUsers = [];   // 🚀3️⃣ bütün üyeler (openHistory dolduruyor): yorumdaki @ad gerçek bir üye mi diye bakmak için
+
 // Adı verilen kişinin geçmiş kombinlerini gün gün sayfaya yazar
 async function showHistory(username) {
   historyRun = historyRun + 1;
@@ -99,7 +101,7 @@ async function showHistory(username) {
       } else {
         commentsHTML = "<ul>";
         fitComments.forEach(function (comment) {
-          commentsHTML += `<li><b>${escapeHTML(comment.user)}:</b> ${escapeHTML(comment.text)}</li>`;
+          commentsHTML += `<li><b>${userLink(comment.user)}:</b> ${commentHTML(comment.text, allUsers)}</li>`;
         });
         commentsHTML += "</ul>";
       }
@@ -142,6 +144,7 @@ async function openHistory() {
     if (currentUser === null) return;   // giriş yapılmamış: session.js zaten giriş sayfasına gönderiyor
 
     const users = await getUsers();
+    allUsers = users;
     users.forEach(function (user) {
       const option = document.createElement("option");
       option.value = user.username;
@@ -179,6 +182,9 @@ openHistory();
 //
 // SESSION.JS'TEN KULLANILANLAR
 //   showPageError, hidePageError (🚀2️⃣)
+//
+// LINKS.JS'TEN KULLANILANLAR
+//   userLink, commentHTML (🚀3️⃣)
 //
 // KULLANILAN HAZIR FONKSİYONLAR
 //   🎥9️⃣ tarih.toLocaleDateString("tr-TR", {...})   tarihi Türkçe yazıya çevirir

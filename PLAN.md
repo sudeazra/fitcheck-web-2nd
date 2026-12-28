@@ -175,6 +175,8 @@ En büyük adım. `storage.js`'in kalanı tabloya göre geçer, üç sayfa ona u
 - Düzenle: açıklama aynı yerde yazı kutusuna dönüşür, Kaydet / İptal
 - Sil: aynı yerde "Bu kombin silinsin mi? Yorumları ve oyları da silinecek." Evet, sil / Vazgeç
 
+**Hesap silme** ("Profili düzenle"nin en altında): şifre sorulur → fotoğraf dosyaları → `delete_my_account`. Biten günlerde verdiği oyların sayısı değişmez.
+
 **Kontrol listesi**
 - [ ] Bio ekle, değiştir, boşaltıp sil; yenileyince kalıcı
 - [ ] Fotoğraf ekle, değiştir, kaldır; akıştaki avatar da değişiyor, depoda eski dosya kalmıyor
@@ -233,6 +235,6 @@ Anlık değil: sayı sayfa açılınca güncellenir.
 ## Bu planda olmayanlar
 
 - **Şifremi unuttum:** mail için ayrı bir servis (custom SMTP) bağlamak gerekiyor. O zamana kadar şifresini unutan üyeye panelden yardım edilir
-- Hesap silme, kullanıcı arama, telefona düşen bildirim, ayrı gruplar
+- Kullanıcı arama, telefona düşen bildirim, ayrı gruplar
 
 **Bilinen sınırlar:** Ücretsiz proje bir hafta kadar az kullanılırsa uykuya alınır, panelden uyandırılır. Fotoğrafın adresini bilen, üye olmasa da o fotoğrafı açabilir; adres rastgele olduğu için tahmin edilemez.

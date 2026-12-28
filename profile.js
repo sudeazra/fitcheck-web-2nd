@@ -2,7 +2,8 @@
 // 🎥9️⃣ Plan 8. hafta "profil sayfasının verilerden oluşturulması (kazanma ve paylaşım sayısı dahil)" (9. haftada yapıldı):
 // profil bilgileri, istatistikler ve bugünkü kombinler elle yazılmıyor, veriden (storage.js) geliyor.
 // Adreste ?user=gece varsa gece'nin profili (akışta isme tıklayınca), yoksa giriş yapan kişinin profili (menüde "Profilim").
-// Profilde Düzenle / Sil, oy ve yorum yazma yok; sadece gösterim.
+// Kombinlerde Düzenle / Sil, oy ve yorum yazma yok; sadece gösterim.
+// 🚀3️⃣ Kendi profilinde "Profili düzenle" var (bio, fotoğraf, hesap silme): o kısım profile-edit.js'te.
 //
 // PLAN → NEREDE (Cmd + F ile başlığı arat)
 //   8. hafta  Profil sayfasının verilerden oluşturulması .. showProfile   (planda 8. hafta, 9. haftada yapıldı)
@@ -21,6 +22,23 @@ function escapeHTML(text) {
     .replaceAll('"', "&quot;");
 }
 
+// 🚀3️⃣ Fotoğraf, ad ve bio'yu sayfaya yazar. Ayrı fonksiyon: düzenleme kaydedilince profile-edit.js de çağırıyor.
+// isMine: bu profil giriş yapan kişinin mi (true / false)
+function showProfileInfo(user, isMine) {
+  const avatar = document.getElementById("profile-avatar");
+  avatar.src = user.avatar;
+  avatar.alt = user.username + " profil fotoğrafı";
+  document.getElementById("profile-name").textContent = user.username;
+
+  // Bio boşsa: kendi profilinde hatırlatma, başkasının profilinde hiçbir şey
+  const bio = document.getElementById("profile-bio");
+  bio.textContent = user.bio;
+  bio.classList.toggle("soluk", user.bio === "");   // hatırlatma yazısı soluk renkte (style.css .soluk)
+  if (user.bio === "" && isMine) {
+    bio.textContent = "Henüz bio eklemedin.";
+  }
+}
+
 // Profil sayfasını veriden doldurur
 async function showProfile() {
   const currentUser = await getSession();
@@ -37,11 +55,11 @@ async function showProfile() {
   }
 
   // --- Profil bilgileri ---
-  const avatar = document.getElementById("profile-avatar");
-  avatar.src = user.avatar;
-  avatar.alt = user.username + " profil fotoğrafı";
-  document.getElementById("profile-name").textContent = user.username;
-  document.getElementById("profile-bio").textContent = user.bio;
+  const isMine = user.username === currentUser;
+  showProfileInfo(user, isMine);   // 🚀3️⃣
+  if (isMine) {
+    setupProfileEdit(user);        // 🚀3️⃣ "Profili düzenle" butonu (profile-edit.js)
+  }
   // "Geçmiş kombinlerini gör" linki bu kişinin geçmişine gitsin (history.js adresteki ?user='ı okuyor)
   document.getElementById("history-link").href = "history.html?user=" + encodeURIComponent(user.username);
 
@@ -79,7 +97,7 @@ async function showProfile() {
     } else {
       commentsHTML = "<ul>";
       fitComments.forEach(function (comment) {
-        commentsHTML += `<li><b>${escapeHTML(comment.user)}:</b> ${escapeHTML(comment.text)}</li>`;
+        commentsHTML += `<li><b>${userLink(comment.user)}:</b> ${commentHTML(comment.text, users)}</li>`;
       });
       commentsHTML += "</ul>";
     }
@@ -109,6 +127,7 @@ showProfile().catch(function (error) {
 // ----------------------------------------------------------------------
 // BİZİM YAZDIĞIMIZ FONKSİYONLAR
 //   escapeHTML(metin)     kullanıcı yazısındaki < > işaretlerini zararsız yapar (feed.js'teki ile aynı)
+//   showProfileInfo(user, isMine)  🚀3️⃣ fotoğraf, ad ve bio'yu sayfaya yazar
 //   showProfile()         🎥9️⃣ kimin profili olduğunu bulur; bilgileri, istatistikleri ve bugünkü kombinleri yazar
 //
 // STORAGE.JS'TEN KULLANILANLAR
@@ -117,11 +136,15 @@ showProfile().catch(function (error) {
 // SESSION.JS'TEN KULLANILANLAR
 //   showPageError (🚀2️⃣)
 //
+// LINKS.JS VE PROFILE-EDIT.JS'TEN KULLANILANLAR (🚀3️⃣)
+//   userLink, commentHTML, setupProfileEdit
+//
 // KULLANILAN HAZIR FONKSİYONLAR
 //   🎥9️⃣ new URLSearchParams(window.location.search)   adresin ? sonrasını ("?user=gece") okunur hale getirir
 //   🎥9️⃣ params.get("user")              adresteki user bilgisinin değeri ("gece"; yoksa null)
 //   🚀2️⃣ Promise.all([a, b])             işleri aynı anda başlatır, hepsi bitince sonuçları verir
 //   🚀2️⃣ iş().catch(...)                 iş hata fırlatırsa içindeki fonksiyonu çalıştırır
+//   🚀3️⃣ classList.toggle("ad", koşul)   koşul doğruysa class'ı ekler, değilse kaldırır
 //   🚀2️⃣ encodeURIComponent(metin)       metni adrese yazılabilir hale getirir
 //   document.getElementById(...)         id'si verilen etiketi bulur
 //   document.createElement("article")    yeni boş etiket üretir

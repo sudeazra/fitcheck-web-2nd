@@ -56,7 +56,7 @@ function showRanking(ranking) {
     tr.innerHTML = `
       <td>${row.rank}</td>
       <td><img src="${row.fit.photo}" alt="${escapeHTML(row.fit.user)} kombini" width="50"></td>
-      <td>${escapeHTML(row.fit.user)}</td>
+      <td>${userLink(row.fit.user)}</td>
       <td>${row.voteCount}</td>
     `;
     rankingBody.appendChild(tr);
@@ -82,6 +82,9 @@ async function runAction(button, action) {
 // numarası en son numara değilse eskimiştir, çizilmez.
 let feedRun = 0;
 let feedReady = false;   // akış en az bir kere çizildi mi
+
+// 🚀3️⃣ Şu an açıklaması düzenlenen kombin: { fitId, text } (yoksa null). Akış yeniden çizilince yazılan kaybolmasın diye burada duruyor.
+let openEdit = null;
 
 // Bugünün kombinlerini kart olarak çizer (yorum eklenince/silinince tekrar çağrılır)
 async function showFeed() {
@@ -150,7 +153,7 @@ async function showFeed() {
         }
         commentsHTML += `
           <li>
-            <b>${escapeHTML(comment.user)}:</b> ${escapeHTML(comment.text)}
+            <b>${userLink(comment.user)}:</b> ${commentHTML(comment.text, users)}
             <button type="button" class="reply-button" data-user="${escapeHTML(comment.user)}">Yanıtla</button>
             ${deleteButton}
           </li>`;
@@ -162,7 +165,7 @@ async function showFeed() {
     let ownerButtons = "";
     if (fit.user === currentUser) { //sadeece fit sahibne bunlar goruncek
       ownerButtons = `
-        <p>
+        <p class="sahip-butonlari">
           <button type="button" class="edit-fit">Düzenle</button>
           <button type="button" class="delete-fit">Sil</button>
         </p>`;
@@ -192,7 +195,7 @@ async function showFeed() {
 
       <img src="${fit.photo}" alt="${escapeHTML(fit.user)} kombini" width="300">
 
-      <p>${escapeHTML(fit.caption)}</p>
+      <p class="aciklama">${escapeHTML(fit.caption)}</p>
       ${ownerButtons}
 
       <p>
@@ -260,20 +263,78 @@ async function showFeed() {
     // --- Kendi kombinini düzenleme / silme ---
     // 🎥7️⃣ Plan 7. hafta "kendi kombininin açıklamasını düzenleme ve kombini silme".
     // Butonlar sadece kendi kartımda var; başkasının kartında editButton boş (null) olur, if'in içine girilmez.
+    // 🚀3️⃣ Tarayıcının gri pencereleri (prompt, confirm) kalktı: düzenleme ve silme onayı kartın içinde açılıyor.
     const editButton = article.querySelector(".edit-fit");
     const deleteFitButton = article.querySelector(".delete-fit");
     if (editButton) {
-      // Düzenle: tarayıcının küçük penceresinde yeni açıklamayı sor; İptal'e basılırsa (null) bir şey yapma
+      const caption = article.querySelector(".aciklama");              // açıklama yazısı
+      const ownerRow = article.querySelector(".sahip-butonlari");      // Düzenle / Sil satırı
+
+      // Düzenle: açıklamanın yerine, içinde şimdiki yazı olan bir kutu açar. Kaydet → yazıyı değiştirir, İptal → eski hale döner
+      function showEditor(text) {
+        openEdit = { fitId: fit.id, text: text };
+        const editForm = document.createElement("form");
+        editForm.className = "duzenle-satir";
+        editForm.innerHTML = `
+          <input type="text" class="edit-input" maxlength="300" aria-label="Yeni açıklama">
+          <button type="submit" class="ana-buton">Kaydet</button>
+          <button type="button">İptal</button>
+        `;
+        const editInput = editForm.querySelector("input");
+        const [saveButton, cancelButton] = editForm.querySelectorAll("button");
+        editInput.value = text;
+        caption.hidden = true;
+        ownerRow.hidden = true;
+        caption.after(editForm);   // açıklamanın hemen altına koy (açıklama gizli olduğu için onun yerinde görünür)
+
+        editInput.addEventListener("input", function () {
+          openEdit = { fitId: fit.id, text: editInput.value };   // yazılanı hatırla
+        });
+        cancelButton.addEventListener("click", function () {
+          openEdit = null;
+          editForm.remove();
+          caption.hidden = false;
+          ownerRow.hidden = false;
+        });
+        editForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          runAction(saveButton, async function () {
+            await updateFit(fit.id, editInput.value.trim());
+            openEdit = null;       // kaydedildi: akış yeniden çizilince kutu açılmasın (kaydedilemezse açık kalır)
+          }); //guncel veriyi yazdıktan sonra akışı yeniliyor
+        });
+        return editInput;
+      }
+
       editButton.addEventListener("click", function () {
-        const newCaption = prompt("Yeni açıklama:", fit.caption);
-        if (newCaption === null) return;
-        runAction(editButton, () => updateFit(fit.id, newCaption.trim())); //guncel veriyi yazdıktan sonra akışı yeniliyor
+        showEditor(fit.caption).focus();
       });
 
-      // Sil: önce onay sor; Tamam'a basılırsa kombini (yorumları ve oylarıyla) sil
+      // Akış, düzenleme sürerken yeniden çizildiyse (ör. başka karta oy verildi) kutuyu kaldığı yerden aç
+      if (openEdit !== null && openEdit.fitId === fit.id) {
+        showEditor(openEdit.text);
+      }
+
+      // Sil: önce kartın içinde onay sorar; "Evet, sil"e basılırsa kombini (yorumları ve oylarıyla) siler
       deleteFitButton.addEventListener("click", function () {
-        if (!confirm("Bu kombin silinsin mi? Yorumları ve oyları da silinecek.")) return;
-        runAction(deleteFitButton, () => deleteFit(fit.id));
+        const question = document.createElement("div");
+        question.className = "sil-onay";
+        question.innerHTML = `
+          <p>Bu kombin silinsin mi? Yorumları ve oyları da silinecek.</p>
+          <button type="button" class="ana-buton">Evet, sil</button>
+          <button type="button">Vazgeç</button>
+        `;
+        const [yesButton, noButton] = question.querySelectorAll("button");
+        ownerRow.hidden = true;
+        ownerRow.after(question);
+
+        yesButton.addEventListener("click", function () {
+          runAction(yesButton, () => deleteFit(fit.id));
+        });
+        noButton.addEventListener("click", function () {
+          question.remove();
+          ownerRow.hidden = false;
+        });
       });
     }
 
@@ -398,6 +459,7 @@ fitForm.addEventListener("submit", async function (e) {
 //   runAction(buton, iş)  🚀2️⃣ butonu kilitler, işi yapar, hata varsa gösterir, akışı yeniden çizer
 //   showFeed()            bugünün kombinlerini kart olarak çizer, yorum ve oy butonlarını
 //                         çalıştırır; yorum/kombin/oy eklenince, düzenlenince, silinince tekrar çağrılır
+//   showEditor(yazı)      🚀3️⃣ kartta açıklama düzenleme kutusunu açar (showFeed'in içinde, her kart için)
 //   (isimsiz) change      🎥7️⃣ fotoğraf seçilince tür kontrolü ve önizleme
 //   (isimsiz) submit      🎥7️⃣ Paylaş: fotoğraf seçildi mi, addFit, akışı yeniden çiz
 //
@@ -408,6 +470,9 @@ fitForm.addEventListener("submit", async function (e) {
 //
 // SESSION.JS'TEN KULLANILANLAR
 //   showPageError, hidePageError (🚀2️⃣)
+//
+// LINKS.JS'TEN KULLANILANLAR
+//   userLink, commentHTML (🚀3️⃣)
 //
 // KULLANILAN HAZIR FONKSİYONLAR
 //   document.getElementById("fit-list")  kartların konacağı yeri bulur
@@ -430,8 +495,9 @@ fitForm.addEventListener("submit", async function (e) {
 //   🚀2️⃣ encodeURIComponent(metin)       metni adrese yazılabilir hale getirir
 //   🚀2️⃣ input.setSelectionRange(a, b)   imleci yazının istenen yerine koyar
 //   🎥7️⃣ form.reset()                    formdaki kutuları boşaltır
-//   🎥7️⃣ prompt("soru", "eski yazı")      küçük pencerede yazı sorar; Tamam → yazılan, İptal → null
-//   🎥7️⃣ confirm("soru")                  Tamam / İptal penceresi; Tamam → true, İptal → false
+//   🚀3️⃣ eleman.after(x)                 x'i elemanın hemen arkasına koyar
+//   🚀3️⃣ eleman.remove()                 elemanı sayfadan kaldırır
+//   🚀3️⃣ .hidden (özellik)               true ise etiket sayfada görünmez
 //   🎥8️⃣ tr.className = "birinci"        etikete class verir (class="birinci" yazmakla aynı)
 //   .innerHTML, .textContent, .dataset, .disabled, .length (fonksiyon değil, özellik)
 //        içine HTML yaz / yazı yaz / data- bilgisini oku / kilitli mi / kaç eleman var

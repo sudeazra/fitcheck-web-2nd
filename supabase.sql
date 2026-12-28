@@ -7,7 +7,7 @@
 --   1. Yardımcı fonksiyon: bugünün tarihi
 --   2. Tablolar (profiles, fits, comments, votes, notifications, davet kodu)
 --   3. Kim giriş yapmış? (current_username)
---   4. Kayıt: davet kodu ve kullanıcı adı kontrolü
+--   4. Kayıt: davet kodu ve kullanıcı adı kontrolü; hesap silme
 --   5. Oy kuralları ve oy sayısı
 --   6. Bildirimler
 --   7. Günün sıralaması (daily_results)
@@ -141,6 +141,15 @@ create trigger on_auth_user_created after insert on auth.users
 for each row execute function private.handle_new_user();
 
 
+-- Giriş yapan kişinin hesabını siler (siteden: profil → Hesabımı sil). Parametre yok: herkes sadece KENDİ hesabını silebilir.
+-- Profil, kombinler, yorumlar, bildirimler "on delete cascade" ile birlikte silinir. Fotoğraf dosyalarını önce site siler (storage.js).
+create or replace function public.delete_my_account() returns void
+language sql security definer set search_path = ''
+as $$ delete from auth.users where id = auth.uid() $$;
+revoke all on function public.delete_my_account() from public, anon, authenticated;
+grant execute on function public.delete_my_account() to authenticated;
+
+
 -- ================= 5. OY KURALLARI VE OY SAYISI =================
 -- Oy yazılmadan önce: kombin bugünün mü, kendi kombini mi? (gece yarısı sorunu ve Console'dan kendine oy burada engellenir)
 -- Hata metinleri (vote_closed, own_fit) sitede Türkçe mesaja çevrilir.
@@ -173,6 +182,11 @@ as $$
 begin
   -- aynı kombine tekrar oy verildiyse hiçbir şey değişmedi
   if tg_op = 'UPDATE' and old.fit_id = new.fit_id then
+    return null;
+  end if;
+
+  -- hesabı silinen kişinin biten günlerdeki oyları: sayılar aynı kalsın, geçmişteki kazanan değişmesin
+  if tg_op = 'DELETE' and old.date <> public.today_tr() then
     return null;
   end if;
 
