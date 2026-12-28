@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitCheck - Geçmiş</title>
+  <link rel="icon" type="image/png" href="images/apple.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <header>
+    <h1><img src="images/logo.png" alt="FitCheck" width="260" height="150"></h1> <!-- 🎥9️⃣ yazının yerine logo; alt: resim yüklenemezse görünen yazı -->
+
+    <nav>
+      <ul>
+        <li><a href="feed.html">Akış</a></li>
+        <li><a href="profile.html">Profilim</a></li>
+        <li><a href="history.html">Geçmiş</a></li>
+        <li><a href="index.html" id="logout-link">Çıkış</a></li> <!-- 🎥5️⃣ id: session.js bu linki bulup tıklanınca oturumu kapatır -->
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 🎥9️⃣ Plan 9. hafta "geçmiş sayfasının verilerden oluşturulması": sude'ye ait elle yazılmış 2 gün kaldırıldı;
+         seçilen kişinin geçmişini history.js veriden yazıyor. -->
+
+    <!-- 1. BÖLÜM: KULLANICI SEÇİMİ -->
+    <section>
+      <h2>Kimin geçmişi?</h2>
+
+      <form id="history-form"> <!-- 🎥9️⃣ id: history.js Göster'e basıldığını bu formdan dinliyor -->
+        <label for="history-user">Kullanıcı seç</label>
+        <select id="history-user" name="history-user">
+          <!-- 🎥9️⃣ "selected" kaldırıldı: ilk seçili kişiyi history.js belirliyor (?user= ya da giriş yapan) -->
+          <option value="sude">sude</option>
+          <option value="gece">gece</option>
+          <option value="zeynep">zeynep</option>
+          <option value="bahar">bahar</option>
+          <option value="cevat">cevat</option>
+          <option value="eylul">eylul</option>
+          <option value="derin">derin</option>
+          <option value="ruya">ruya</option>
+          <option value="oyku">oyku</option>
+          <option value="peri">peri</option>
+        </select>
+
+        <button type="submit">Göster</button>
+      </form>
+    </section>
+
+
+    <!-- 2. BÖLÜM: GEÇMİŞ KOMBİNLER -->
+    <section>
+      <h2>Geçmiş kombinler</h2>
+
+      <div id="history-days" class="gecmis-gunler"></div>
+      <!-- 🎥9️⃣ Boş yer: history.js her gün için bir section (tarih başlığı + kombin kartları) üretip buraya koyuyor.
+           Grid veren class="gecmis-gunler" section'dan bu div'e taşındı: günler yan yana dizilsin, başlık dışarıda kalsın. -->
+    </section>
+
+  </main>
+
+  <footer>
+    <p>FitCheck - ağ tabanlı programlama projesi</p>
+  </footer>
+
+  <script src="seed.js"></script>
+  <script src="storage.js"></script>
+  <script src="session.js"></script>
+  <!-- 🎥5️⃣ sıra önemli: seed (veri) → storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
+  <script src="history.js"></script> <!-- 🎥9️⃣ geçmişi veriden yazar; storage.js'teki fonksiyonları kullandığı için en sonda -->
+</body>
+</html>

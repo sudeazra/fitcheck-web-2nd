@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitCheck - Profil</title>
+  <link rel="icon" type="image/png" href="images/apple.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <header>
+    <!-- header: sayfanın üst kısmı -->
+    <h1><img src="images/logo.png" alt="FitCheck" width="260" height="150"></h1> <!-- 🎥9️⃣ yazının yerine logo; alt: resim yüklenemezse görünen yazı -->
+
+    <nav>
+      <!--
+        nav: sitenin ana menüsü.
+        Şimdilik her sayfaya kopyalıyoruz.
+      -->
+      <ul>
+        <li><a href="feed.html">Akış</a></li>
+        <li><a href="profile.html">Profilim</a></li>
+        <li><a href="history.html">Geçmiş</a></li>
+        <li><a href="index.html" id="logout-link">Çıkış</a></li> <!-- 🎥5️⃣ id: session.js bu linki bulup tıklanınca oturumu kapatır -->
+      </ul>
+    </nav>
+  </header>
+
+  <main> <!-- asıl içerik -->
+    <!-- 🎥9️⃣ Plan 8. hafta "profil sayfasının verilerden oluşturulması" (9. haftada yapıldı): sude'ye ait elle yazılmış bilgiler ve kartlar kaldırıldı;
+         boş yerleri profile.js veriden dolduruyor. Adreste ?user=gece varsa gece'nin, yoksa giriş yapan kişinin profili.
+         "Profili düzenle" bölümü kaldırıldı (profil düzenleme kapsamdan çıktı). -->
+
+    <!--  1. BÖLÜM: PROFİL BİLGİLERİ  -->
+    <section class="kart"> <!-- Burası "profil bilgileri" bölümü. -->
+
+      <h2>Profil</h2>
+      <!-- h2: bölüm başlığı. h1 sayfanın başlığı, h2 bölümlerin başlığı. -->
+
+      <div class="profil-kart">
+        <img id="profile-avatar" alt="Profil fotoğrafı" width="120" height="120">
+        <!-- 🎥9️⃣ src yok: profile.js kişinin fotoğrafını koyuyor -->
+        <div>
+          <h3 id="profile-name"></h3>
+          <!-- h3: alt başlık. Kullanıcı adı burada. -->
+
+          <p id="profile-bio"></p>
+          <!-- bio -->
+        </div>
+      </div>
+    </section>
+
+
+    <!--  2. BÖLÜM: İSTATİSTİKLER -->
+    <section class="kart">
+      <h2>İstatistikler</h2>
+
+      <ul> <!-- sırasız liste -->
+        <li>🔥Toplam paylaşılan kombin: <strong id="fit-count"></strong></li> <!--strong: önemli metin(kalın)        -->
+        <li>🏆 Günün kazananı olma sayısı: <strong id="win-count"></strong></li>
+        <!-- kac kez kazanmıs gecmiş data -->
+        <!-- 🎥9️⃣ iki sayıyı da profile.js hesaplayıp yazıyor (kazanma: sadece bitmiş günler) -->
+      </ul>
+    </section>
+
+
+    <!--  3. BÖLÜM: BUGÜNKÜ KOMBİNLERİ -->
+    <section>
+      <h2>Bugünkü kombinleri</h2>
+
+      <div id="profile-fits"></div>
+      <!-- 🎥9️⃣ Elle yazılmış 2 kart kaldırıldı. Kartları profile.js bu kişinin bugünkü kombinlerinden üretip buraya koyuyor
+           (foto, açıklama, saat · oy, yorumlar; Düzenle / Sil / oy / yorum yazma yok). -->
+
+      <hr>
+
+      <p><a href="history.html" id="history-link">Geçmiş kombinlerini gör →</a></p>
+      <!-- kullanıcının gecmis sayfası-->
+      <!-- 🎥9️⃣ id: profile.js linkin sonuna ?user=ad ekliyor, o kişinin geçmişi açılıyor -->
+    </section>
+
+  </main>
+
+  <footer>
+    <!-- footer: sayfanın alt kısmı. -->
+    <p>FitCheck - ağ tabanlı programlama projesi</p>
+  </footer>
+
+  <script src="seed.js"></script>
+  <script src="storage.js"></script>
+  <script src="session.js"></script>
+  <!-- 🎥5️⃣ sıra önemli: seed (veri) → storage (veri işleri) → session (giriş yapılmadıysa index'e gönderir, Çıkış oturumu kapatır) -->
+  <script src="profile.js"></script> <!-- 🎥9️⃣ profili veriden doldurur; storage.js'teki fonksiyonları kullandığı için en sonda -->
+</body>
+</html>
